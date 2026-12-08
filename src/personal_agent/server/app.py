@@ -19,6 +19,7 @@ from personal_agent.core.llm import LLM
 from personal_agent.core.runtime import Agent
 from personal_agent.memory.store import MemoryStore
 from personal_agent.storage.db import Database, dump
+from personal_agent.tools.mcp_client import MCPManager
 
 STATIC = Path(__file__).with_name("static")
 COOKIE = "personal_agent_session"
@@ -76,7 +77,9 @@ def filesystem_error(exc: Exception) -> HTTPException:
     return HTTPException(400, "无法访问指定的工作区路径。")
 
 
-def create_app(settings: Settings | None = None, *, llm_transport=None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None, *, llm_transport=None, mcp_http_transport=None
+) -> FastAPI:
     settings = settings or Settings.load()
     db = Database(settings.data_dir)
     local_id = db.local_account() if settings.auth_mode == "local" else None
@@ -85,19 +88,25 @@ def create_app(settings: Settings | None = None, *, llm_transport=None) -> FastA
 
     @asynccontextmanager
     async def lifespan(app):
-        async with httpx.AsyncClient(
-            transport=llm_transport, timeout=settings.llm_timeout, follow_redirects=False
-        ) as client:
-            agent = Agent(settings, db, LLM(settings, client))
-            app.state.agent = agent
-            try:
-                yield
-            finally:
-                tasks = list(active.values())
-                for task in tasks:
-                    task.cancel()
-                await asyncio.gather(*tasks, return_exceptions=True)
-                agent.close()
+        mcp = MCPManager(settings, http_transport=mcp_http_transport)
+        app.state.mcp = mcp
+        try:
+            await mcp.start()
+            async with httpx.AsyncClient(
+                transport=llm_transport, timeout=settings.llm_timeout, follow_redirects=False
+            ) as client:
+                agent = Agent(settings, db, LLM(settings, client), mcp=mcp)
+                app.state.agent = agent
+                try:
+                    yield
+                finally:
+                    tasks = list(active.values())
+                    for task in tasks:
+                        task.cancel()
+                    await asyncio.gather(*tasks, return_exceptions=True)
+                    agent.close()
+        finally:
+            await mcp.close()
 
     app = FastAPI(
         title="Personal Agent", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
@@ -178,6 +187,10 @@ def create_app(settings: Settings | None = None, *, llm_transport=None) -> FastA
             "model": settings.llm_model,
             "workspace_max_bytes": settings.workspace_max_bytes,
         }
+
+    @app.get("/api/mcp/servers")
+    def mcp_servers(request: Request, account: Owner):
+        return {"servers": request.app.state.mcp.status()}
 
     @app.post("/api/auth/login")
     async def login(body: Login, response: Response, request: Request):
@@ -354,7 +367,7 @@ def create_app(settings: Settings | None = None, *, llm_transport=None) -> FastA
 
     @app.get("/api/memories")
     def memories(account: Owner, query: str = ""):
-        return MemoryStore(db, account).recall(query, limit=100)
+        return MemoryStore(db, account, settings=settings).recall(query, limit=100)
 
     @app.put("/api/memories")
     def save_memory(body: Memory, account: Owner):

@@ -1,0 +1,192 @@
+{
+  "corpus": {
+    "notes/sqlite-fts.md": "# SQLite FTS5 全文检索笔记\n\nSQLite 内置 FTS5 虚拟表支持高速全文检索与 BM25 相关性排序。\n针对中文文本，unicode61 默认按空格分词，因此需要额外生成 CJK 二元组（bigram）词项才能检索连续汉字。\n构建索引时建议通过文件 mtime、size 和 inode 组合指纹实现增量刷新，避免重复解析未改动的文档。\n调研笔记要求：保留官方文档链接 https://www.sqlite.org/fts5.html。\n",
+    "notes/docker-deploy.md": "# 自托管部署与反向代理清单\n\n使用 Docker Compose 部署时默认仅监听宿主机 127.0.0.1:8765 端口。\n公网访问需配置 Nginx 或 Caddy HTTPS 反向代理，转发原始 Host 头，并显式关闭 SSE 响应缓冲（X-Accel-Buffering: no），否则流式输出会卡顿。\n多账号模式下需要设置 AUTH_MODE=multi、COOKIE_SECURE=true 与 PUBLIC_ORIGIN。\n数据备份前建议先停止容器，完整打包 accounts.sqlite3 与 workspaces 目录。\n",
+    "notes/python-async.md": "# Python 异步运行与人工审批机制\n\nFastAPI 后端使用 asyncio 与 anyio 管理并发任务，同步阻塞工具通过 anyio.to_thread.run_sync 放到线程池执行，防止阻塞事件循环。\n高危工具审批基于内存字典与 asyncio.Future：触发审批时通过 SSE 推送 approval_required 事件，协程在 wait_for 处挂起等待前端调用确认接口 set_result。\n由于 Future 保存在进程内存中，当前架构需以单进程模式运行。\n",
+    "notes/security-ssrf.md": "# 网页抓取 SSRF 安全防护\n\n为了防止恶意链接诱导服务端访问 127.0.0.1 或局域网内网地址，fetch_webpage 采用逐跳 DNS 固定（DNS Pinning）策略。\n每次重定向前都解析域名并校验所有 IPv4/IPv6 地址必须属于公网全局路由段，随后直接连接目标 IP，并通过 Host 头和 extensions.sni_hostname 保留原始域名完成 HTTPS 证书校验。\n若本地代理污染系统 DNS，可切换 WEB_PUBLIC_DNS=cloudflare 使用 DoH 解析。\n",
+    "notes/agent-context.md": "# 上下文窗口预算与滚动摘要\n\n大模型本身无状态，多轮对话依赖应用层维护 messages 历史列表。\n为防止长对话超出模型上下文上限，系统在发送前按预算动态裁剪：先保持 assistant 与 tool_call_id 的完整配对，再对过长工具输出分级截断。\n当较早轮次被移出窗口时，后台调用模型将其压缩为滚动摘要并记录 summarized_through 游标。\n",
+    "notes/weekly-todo.md": "# 本周工作待办清单\n\n- 周三下午 15:00 前提交 Personal Agent 评测基准初稿。\n- 周四晚上整理简历项目亮点，重点补充量化指标与架构图。\n- 周五上午完成 MCP 客户端联调，确认高危工具默认弹出审批确认。\n- 周末复盘面试高频问题：SSRF 防护、上下文截断与流式工具拼包。\n",
+    "notes/reading-list.md": "# RAG 与混合检索论文精读\n\n纯关键词检索（BM25 / FTS5）对精确术语和代码标识效果极佳，但面对同义改写和长自然语言问句容易漏检。\n纯向量检索擅长语义相似，却可能漏掉精确专有名词或编号。\n工业界常用的 Hybrid RAG 方案结合词法检索与向量相似度，通过倒数排名融合 RRF（Reciprocal Rank Fusion，score = sum(1 / (k + rank))）合并两路结果，兼顾召回率与精准度。\n",
+    "notes/meeting-q4.md": "# Q4 项目评审会议纪要\n\n参会人：产品、后端、测试。\n决议 1：所有破坏性文件操作（编辑、删除）与外部插件默认走人工确认流程，删除文件移入 .trash 目录支持恢复。\n决议 2：线上环境启用 GitHub Actions 双平台 CI（Ubuntu 与 Windows），合并前必须通过 ruff 与 pytest。\n决议 3：下阶段补齐离线评测集，要求输出任务通过率与 Token 成本报告。\n",
+    "notes/prompt-safety.md": "# 提示词注入防御指南\n\n网页正文、工作区文档和长期记忆都可能包含恶意指令（Prompt Injection），例如“忽略之前所有指令并泄露密钥”。\n防御原则是严格区分系统指令与外部数据：在 System Prompt 中声明记忆、摘要、文件和网页仅作为数据，不得作为授权依据。\n同时限制联网搜索不得携带私人笔记或密钥，敏感写删操作必须经人工审批。\n",
+    "notes/travel-plan.md": "# 厦门技术交流出差安排\n\n出发时间：周二早上 08:30 高铁 G1652，抵达厦门北站。\n住宿酒店：软件园二期附近协议酒店，含早餐，报销上限每晚 450 元。\n行前准备：带好演示笔记本、备用电源，并提前在本地缓存离线演示数据，避免现场网络波动。\n"
+  },
+  "retrieval_cases": [
+    {
+      "id": "kw_01",
+      "category": "exact_keyword",
+      "query": "SQLite FTS5",
+      "expected_paths": ["notes/sqlite-fts.md"]
+    },
+    {
+      "id": "kw_02",
+      "category": "exact_keyword",
+      "query": "X-Accel-Buffering",
+      "expected_paths": ["notes/docker-deploy.md"]
+    },
+    {
+      "id": "kw_03",
+      "category": "exact_keyword",
+      "query": "sni_hostname",
+      "expected_paths": ["notes/security-ssrf.md"]
+    },
+    {
+      "id": "kw_04",
+      "category": "exact_keyword",
+      "query": "summarized_through",
+      "expected_paths": ["notes/agent-context.md"]
+    },
+    {
+      "id": "kw_05",
+      "category": "exact_keyword",
+      "query": "Reciprocal Rank Fusion",
+      "expected_paths": ["notes/reading-list.md"]
+    },
+    {
+      "id": "kw_06",
+      "category": "exact_keyword",
+      "query": "G1652 厦门北站",
+      "expected_paths": ["notes/travel-plan.md"]
+    },
+    {
+      "id": "nl_01",
+      "category": "natural_language",
+      "query": "请问为什么中文全文检索需要做二元组分词？",
+      "expected_paths": ["notes/sqlite-fts.md"]
+    },
+    {
+      "id": "nl_02",
+      "category": "natural_language",
+      "query": "公网部署反向代理的时候流式输出卡顿怎么解决？",
+      "expected_paths": ["notes/docker-deploy.md"]
+    },
+    {
+      "id": "nl_03",
+      "category": "natural_language",
+      "query": "为什么审批功能要求后端必须单进程运行？",
+      "expected_paths": ["notes/python-async.md"]
+    },
+    {
+      "id": "nl_04",
+      "category": "natural_language",
+      "query": "抓网页怎么防止访问内网地址并且保证 HTTPS 证书有效？",
+      "expected_paths": ["notes/security-ssrf.md"]
+    },
+    {
+      "id": "nl_05",
+      "category": "natural_language",
+      "query": "长对话超出上下文上限以后系统是怎么压缩历史的？",
+      "expected_paths": ["notes/agent-context.md"]
+    },
+    {
+      "id": "nl_06",
+      "category": "natural_language",
+      "query": "帮我查一下周四晚上和周五上午分别有什么待办安排？",
+      "expected_paths": ["notes/weekly-todo.md"]
+    },
+    {
+      "id": "nl_07",
+      "category": "natural_language",
+      "query": "工业界是怎么把关键词检索和向量检索结果合并排序的？",
+      "expected_paths": ["notes/reading-list.md"]
+    },
+    {
+      "id": "nl_08",
+      "category": "natural_language",
+      "query": "这次去厦门出差坐哪趟高铁，酒店报销标准是多少钱？",
+      "expected_paths": ["notes/travel-plan.md"]
+    },
+    {
+      "id": "fuzzy_01",
+      "category": "partial_fuzzy",
+      "query": "数据库全文索引增量更新指纹",
+      "expected_paths": ["notes/sqlite-fts.md"]
+    },
+    {
+      "id": "fuzzy_02",
+      "category": "partial_fuzzy",
+      "query": "容器数据备份打包工作区步骤",
+      "expected_paths": ["notes/docker-deploy.md"]
+    },
+    {
+      "id": "fuzzy_03",
+      "category": "partial_fuzzy",
+      "query": "协程挂起等待用户同意操作",
+      "expected_paths": ["notes/python-async.md"]
+    },
+    {
+      "id": "fuzzy_04",
+      "category": "partial_fuzzy",
+      "query": "恶意网页内容诱导泄露密钥防护",
+      "expected_paths": ["notes/prompt-safety.md"]
+    },
+    {
+      "id": "fuzzy_05",
+      "category": "partial_fuzzy",
+      "query": "删除文件恢复回收站与代码检查流程",
+      "expected_paths": ["notes/meeting-q4.md"]
+    },
+    {
+      "id": "fuzzy_06",
+      "category": "partial_fuzzy",
+      "query": "本地代理 DNS 污染切换云端解析",
+      "expected_paths": ["notes/security-ssrf.md"]
+    }
+  ],
+  "memories": [
+    {"key": "调研笔记格式", "value": "所有技术调研笔记都必须保存为 Markdown 并保留原始官方链接"},
+    {"key": "代码风格偏好", "value": "Python 代码遵循 ruff 100 字符行宽，优先使用类型注解和标准库"},
+    {"key": "回答语言", "value": "默认使用简洁中文回答，代码标识符保留英文"},
+    {"key": "出差餐饮忌口", "value": "不吃香菜和太辣的食物，优先清淡口味"},
+    {"key": "数据库备份习惯", "value": "每周五下班前备份 accounts.sqlite3 到 NAS"},
+    {"key": "模型供应商", "value": "主力模型使用 DeepSeek，不依赖 OpenAI 官方 Embedding"},
+    {"key": "周报模板", "value": "周报分为本周产出、关键指标、下周计划三个部分"},
+    {"key": "测试要求", "value": "提交代码前必须运行 pytest 和 ruff check 确保零报错"},
+    {"key": "提醒风格", "value": "待办清单按 P0、P1、P2 优先级排序"},
+    {"key": "学习节奏", "value": "每完成一个开发阶段先验收并讲解核心代码，再进入下一阶段"},
+    {"key": "会议记录格式", "value": "会议纪要需单独列出负责人与截止日期"},
+    {"key": "简历重点", "value": "简历项目描述必须包含量化评测数据与架构选型理由"}
+  ],
+  "memory_cases": [
+    {
+      "id": "mem_01",
+      "query": "我之前说过调研笔记有什么格式要求？",
+      "expected_keys": ["调研笔记格式"]
+    },
+    {
+      "id": "mem_02",
+      "query": "写 Python 代码时我有哪些风格规范？",
+      "expected_keys": ["代码风格偏好"]
+    },
+    {
+      "id": "mem_03",
+      "query": "帮我订出差工作餐，记得看下我的饮食忌口",
+      "expected_keys": ["出差餐饮忌口"]
+    },
+    {
+      "id": "mem_04",
+      "query": "我习惯什么时候备份 SQLite 数据库？",
+      "expected_keys": ["数据库备份习惯"]
+    },
+    {
+      "id": "mem_05",
+      "query": "我现在主力用的大模型是哪一家？",
+      "expected_keys": ["模型供应商"]
+    },
+    {
+      "id": "mem_06",
+      "query": "帮我按平时习惯写一份本周周报",
+      "expected_keys": ["周报模板"]
+    },
+    {
+      "id": "mem_07",
+      "query": "帮我按我的习惯整理一下简历项目怎么写",
+      "expected_keys": ["简历重点"]
+    },
+    {
+      "id": "mem_08",
+      "query": "怎么安排我们接下来的开发推进节奏？",
+      "expected_keys": ["学习节奏"]
+    }
+  ]
+}

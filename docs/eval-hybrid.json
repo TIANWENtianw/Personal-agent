@@ -1,0 +1,593 @@
+{
+  "suite": "retrieval",
+  "mode": "hybrid",
+  "timestamp": "2026-12-08T17:04:06",
+  "knowledge": {
+    "total_cases": 20,
+    "recall_at_1": 0.95,
+    "recall_at_3": 1.0,
+    "recall_at_5": 1.0,
+    "mrr": 0.975,
+    "avg_latency_ms": 10.74,
+    "by_category": {
+      "exact_keyword": {
+        "count": 6,
+        "recall_at_1": 1.0,
+        "recall_at_3": 1.0,
+        "recall_at_5": 1.0,
+        "mrr": 1.0,
+        "avg_latency_ms": 11.33
+      },
+      "natural_language": {
+        "count": 8,
+        "recall_at_1": 1.0,
+        "recall_at_3": 1.0,
+        "recall_at_5": 1.0,
+        "mrr": 1.0,
+        "avg_latency_ms": 10.51
+      },
+      "partial_fuzzy": {
+        "count": 6,
+        "recall_at_1": 0.8333,
+        "recall_at_3": 1.0,
+        "recall_at_5": 1.0,
+        "mrr": 0.9167,
+        "avg_latency_ms": 10.45
+      }
+    },
+    "details": [
+      {
+        "id": "kw_01",
+        "category": "exact_keyword",
+        "query": "SQLite FTS5",
+        "expected": [
+          "notes/sqlite-fts.md"
+        ],
+        "retrieved": [
+          "notes/sqlite-fts.md",
+          "notes/reading-list.md",
+          "notes/docker-deploy.md"
+        ],
+        "recall_at_1": 1.0,
+        "recall_at_3": 1.0,
+        "recall_at_5": 1.0,
+        "mrr": 1.0,
+        "latency_ms": 13.01
+      },
+      {
+        "id": "kw_02",
+        "category": "exact_keyword",
+        "query": "X-Accel-Buffering",
+        "expected": [
+          "notes/docker-deploy.md"
+        ],
+        "retrieved": [
+          "notes/docker-deploy.md"
+        ],
+        "recall_at_1": 1.0,
+        "recall_at_3": 1.0,
+        "recall_at_5": 1.0,
+        "mrr": 1.0,
+        "latency_ms": 11.49
+      },
+      {
+        "id": "kw_03",
+        "category": "exact_keyword",
+        "query": "sni_hostname",
+        "expected": [
+          "notes/security-ssrf.md"
+        ],
+        "retrieved": [
+          "notes/security-ssrf.md",
+          "notes/docker-deploy.md",
+          "notes/sqlite-fts.md",
+          "notes/travel-plan.md"
+        ],
+        "recall_at_1": 1.0,
+        "recall_at_3": 1.0,
+        "recall_at_5": 1.0,
+        "mrr": 1.0,
+        "latency_ms": 13.02
+      },
+      {
+        "id": "kw_04",
+        "category": "exact_keyword",
+        "query": "summarized_through",
+        "expected": [
+          "notes/agent-context.md"
+        ],
+        "retrieved": [
+          "notes/agent-context.md"
+        ],
+        "recall_at_1": 1.0,
+        "recall_at_3": 1.0,
+        "recall_at_5": 1.0,
+        "mrr": 1.0,
+        "latency_ms": 9.52
+      },
+      {
+        "id": "kw_05",
+        "category": "exact_keyword",
+        "query": "Reciprocal Rank Fusion",
+        "expected": [
+          "notes/reading-list.md"
+        ],
+        "retrieved": [
+          "notes/reading-list.md",
+          "notes/agent-context.md"
+        ],
+        "recall_at_1": 1.0,
+        "recall_at_3": 1.0,
+        "recall_at_5": 1.0,
+        "mrr": 1.0,
+        "latency_ms": 11.2
+      },
+      {
+        "id": "kw_06",
+        "category": "exact_keyword",
+        "query": "G1652 厦门北站",
+        "expected": [
+          "notes/travel-plan.md"
+        ],
+        "retrieved": [
+          "notes/travel-plan.md"
+        ],
+        "recall_at_1": 1.0,
+        "recall_at_3": 1.0,
+        "recall_at_5": 1.0,
+        "mrr": 1.0,
+        "latency_ms": 9.72
+      },
+      {
+        "id": "nl_01",
+        "category": "natural_language",
+        "query": "请问为什么中文全文检索需要做二元组分词？",
+        "expected": [
+          "notes/sqlite-fts.md"
+        ],
+        "retrieved": [
+          "notes/sqlite-fts.md",
+          "notes/docker-deploy.md",
+          "notes/reading-list.md",
+          "notes/travel-plan.md",
+          "notes/weekly-todo.md"
+        ],
+        "recall_at_1": 1.0,
+        "recall_at_3": 1.0,
+        "recall_at_5": 1.0,
+        "mrr": 1.0,
+        "latency_ms": 10.55
+      },
+      {
+        "id": "nl_02",
+        "category": "natural_language",
+        "query": "公网部署反向代理的时候流式输出卡顿怎么解决？",
+        "expected": [
+          "notes/docker-deploy.md"
+        ],
+        "retrieved": [
+          "notes/docker-deploy.md",
+          "notes/security-ssrf.md",
+          "notes/reading-list.md",
+          "notes/weekly-todo.md",
+          "notes/meeting-q4.md"
+        ],
+        "recall_at_1": 1.0,
+        "recall_at_3": 1.0,
+        "recall_at_5": 1.0,
+        "mrr": 1.0,
+        "latency_ms": 10.59
+      },
+      {
+        "id": "nl_03",
+        "category": "natural_language",
+        "query": "为什么审批功能要求后端必须单进程运行？",
+        "expected": [
+          "notes/python-async.md"
+        ],
+        "retrieved": [
+          "notes/python-async.md",
+          "notes/meeting-q4.md",
+          "notes/prompt-safety.md",
+          "notes/sqlite-fts.md",
+          "notes/weekly-todo.md"
+        ],
+        "recall_at_1": 1.0,
+        "recall_at_3": 1.0,
+        "recall_at_5": 1.0,
+        "mrr": 1.0,
+        "latency_ms": 10.94
+      },
+      {
+        "id": "nl_04",
+        "category": "natural_language",
+        "query": "抓网页怎么防止访问内网地址并且保证 HTTPS 证书有效？",
+        "expected": [
+          "notes/security-ssrf.md"
+        ],
+        "retrieved": [
+          "notes/security-ssrf.md",
+          "notes/prompt-safety.md",
+          "notes/docker-deploy.md",
+          "notes/sqlite-fts.md",
+          "notes/python-async.md"
+        ],
+        "recall_at_1": 1.0,
+        "recall_at_3": 1.0,
+        "recall_at_5": 1.0,
+        "mrr": 1.0,
+        "latency_ms": 9.95
+      },
+      {
+        "id": "nl_05",
+        "category": "natural_language",
+        "query": "长对话超出上下文上限以后系统是怎么压缩历史的？",
+        "expected": [
+          "notes/agent-context.md"
+        ],
+        "retrieved": [
+          "notes/agent-context.md",
+          "notes/weekly-todo.md",
+          "notes/travel-plan.md",
+          "notes/security-ssrf.md",
+          "notes/prompt-safety.md"
+        ],
+        "recall_at_1": 1.0,
+        "recall_at_3": 1.0,
+        "recall_at_5": 1.0,
+        "mrr": 1.0,
+        "latency_ms": 10.89
+      },
+      {
+        "id": "nl_06",
+        "category": "natural_language",
+        "query": "帮我查一下周四晚上和周五上午分别有什么待办安排？",
+        "expected": [
+          "notes/weekly-todo.md"
+        ],
+        "retrieved": [
+          "notes/weekly-todo.md",
+          "notes/agent-context.md",
+          "notes/travel-plan.md",
+          "notes/meeting-q4.md",
+          "notes/sqlite-fts.md"
+        ],
+        "recall_at_1": 1.0,
+        "recall_at_3": 1.0,
+        "recall_at_5": 1.0,
+        "mrr": 1.0,
+        "latency_ms": 10.53
+      },
+      {
+        "id": "nl_07",
+        "category": "natural_language",
+        "query": "工业界是怎么把关键词检索和向量检索结果合并排序的？",
+        "expected": [
+          "notes/reading-list.md"
+        ],
+        "retrieved": [
+          "notes/reading-list.md",
+          "notes/docker-deploy.md",
+          "notes/sqlite-fts.md",
+          "notes/meeting-q4.md"
+        ],
+        "recall_at_1": 1.0,
+        "recall_at_3": 1.0,
+        "recall_at_5": 1.0,
+        "mrr": 1.0,
+        "latency_ms": 10.67
+      },
+      {
+        "id": "nl_08",
+        "category": "natural_language",
+        "query": "这次去厦门出差坐哪趟高铁，酒店报销标准是多少钱？",
+        "expected": [
+          "notes/travel-plan.md"
+        ],
+        "retrieved": [
+          "notes/travel-plan.md",
+          "notes/prompt-safety.md"
+        ],
+        "recall_at_1": 1.0,
+        "recall_at_3": 1.0,
+        "recall_at_5": 1.0,
+        "mrr": 1.0,
+        "latency_ms": 9.94
+      },
+      {
+        "id": "fuzzy_01",
+        "category": "partial_fuzzy",
+        "query": "数据库全文索引增量更新指纹",
+        "expected": [
+          "notes/sqlite-fts.md"
+        ],
+        "retrieved": [
+          "notes/travel-plan.md",
+          "notes/sqlite-fts.md",
+          "notes/prompt-safety.md",
+          "notes/docker-deploy.md"
+        ],
+        "recall_at_1": 0.0,
+        "recall_at_3": 1.0,
+        "recall_at_5": 1.0,
+        "mrr": 0.5,
+        "latency_ms": 10.72
+      },
+      {
+        "id": "fuzzy_02",
+        "category": "partial_fuzzy",
+        "query": "容器数据备份打包工作区步骤",
+        "expected": [
+          "notes/docker-deploy.md"
+        ],
+        "retrieved": [
+          "notes/docker-deploy.md",
+          "notes/weekly-todo.md",
+          "notes/prompt-safety.md",
+          "notes/travel-plan.md",
+          "notes/meeting-q4.md"
+        ],
+        "recall_at_1": 1.0,
+        "recall_at_3": 1.0,
+        "recall_at_5": 1.0,
+        "mrr": 1.0,
+        "latency_ms": 10.16
+      },
+      {
+        "id": "fuzzy_03",
+        "category": "partial_fuzzy",
+        "query": "协程挂起等待用户同意操作",
+        "expected": [
+          "notes/python-async.md"
+        ],
+        "retrieved": [
+          "notes/python-async.md",
+          "notes/agent-context.md",
+          "notes/meeting-q4.md",
+          "notes/prompt-safety.md"
+        ],
+        "recall_at_1": 1.0,
+        "recall_at_3": 1.0,
+        "recall_at_5": 1.0,
+        "mrr": 1.0,
+        "latency_ms": 11.35
+      },
+      {
+        "id": "fuzzy_04",
+        "category": "partial_fuzzy",
+        "query": "恶意网页内容诱导泄露密钥防护",
+        "expected": [
+          "notes/prompt-safety.md"
+        ],
+        "retrieved": [
+          "notes/prompt-safety.md",
+          "notes/security-ssrf.md",
+          "notes/weekly-todo.md"
+        ],
+        "recall_at_1": 1.0,
+        "recall_at_3": 1.0,
+        "recall_at_5": 1.0,
+        "mrr": 1.0,
+        "latency_ms": 10.34
+      },
+      {
+        "id": "fuzzy_05",
+        "category": "partial_fuzzy",
+        "query": "删除文件恢复回收站与代码检查流程",
+        "expected": [
+          "notes/meeting-q4.md"
+        ],
+        "retrieved": [
+          "notes/meeting-q4.md",
+          "notes/reading-list.md",
+          "notes/sqlite-fts.md",
+          "notes/prompt-safety.md"
+        ],
+        "recall_at_1": 1.0,
+        "recall_at_3": 1.0,
+        "recall_at_5": 1.0,
+        "mrr": 1.0,
+        "latency_ms": 10.1
+      },
+      {
+        "id": "fuzzy_06",
+        "category": "partial_fuzzy",
+        "query": "本地代理 DNS 污染切换云端解析",
+        "expected": [
+          "notes/security-ssrf.md"
+        ],
+        "retrieved": [
+          "notes/security-ssrf.md",
+          "notes/docker-deploy.md",
+          "notes/meeting-q4.md",
+          "notes/reading-list.md",
+          "notes/travel-plan.md"
+        ],
+        "recall_at_1": 1.0,
+        "recall_at_3": 1.0,
+        "recall_at_5": 1.0,
+        "mrr": 1.0,
+        "latency_ms": 10.04
+      }
+    ]
+  },
+  "memory": {
+    "total_cases": 8,
+    "query_recall_at_5": 1.0,
+    "context_injection_hit": 1.0,
+    "avg_latency_ms": 6.6,
+    "details": [
+      {
+        "id": "mem_01",
+        "query": "我之前说过调研笔记有什么格式要求？",
+        "expected": [
+          "调研笔记格式"
+        ],
+        "recalled": [
+          "调研笔记格式",
+          "测试要求",
+          "会议记录格式"
+        ],
+        "injected": [
+          "调研笔记格式",
+          "测试要求",
+          "会议记录格式",
+          "简历重点",
+          "学习节奏",
+          "提醒风格"
+        ],
+        "query_recall_at_5": 1.0,
+        "context_injection_hit": 1.0,
+        "latency_ms": 6.88
+      },
+      {
+        "id": "mem_02",
+        "query": "写 Python 代码时我有哪些风格规范？",
+        "expected": [
+          "代码风格偏好"
+        ],
+        "recalled": [
+          "代码风格偏好",
+          "提醒风格",
+          "测试要求",
+          "回答语言"
+        ],
+        "injected": [
+          "代码风格偏好",
+          "提醒风格",
+          "测试要求",
+          "回答语言",
+          "简历重点",
+          "会议记录格式",
+          "学习节奏"
+        ],
+        "query_recall_at_5": 1.0,
+        "context_injection_hit": 1.0,
+        "latency_ms": 6.79
+      },
+      {
+        "id": "mem_03",
+        "query": "帮我订出差工作餐，记得看下我的饮食忌口",
+        "expected": [
+          "出差餐饮忌口"
+        ],
+        "recalled": [
+          "出差餐饮忌口"
+        ],
+        "injected": [
+          "出差餐饮忌口",
+          "简历重点",
+          "会议记录格式",
+          "学习节奏",
+          "提醒风格"
+        ],
+        "query_recall_at_5": 1.0,
+        "context_injection_hit": 1.0,
+        "latency_ms": 6.17
+      },
+      {
+        "id": "mem_04",
+        "query": "我习惯什么时候备份 SQLite 数据库？",
+        "expected": [
+          "数据库备份习惯"
+        ],
+        "recalled": [
+          "数据库备份习惯",
+          "简历重点"
+        ],
+        "injected": [
+          "数据库备份习惯",
+          "简历重点",
+          "会议记录格式",
+          "学习节奏",
+          "提醒风格"
+        ],
+        "query_recall_at_5": 1.0,
+        "context_injection_hit": 1.0,
+        "latency_ms": 7.08
+      },
+      {
+        "id": "mem_05",
+        "query": "我现在主力用的大模型是哪一家？",
+        "expected": [
+          "模型供应商"
+        ],
+        "recalled": [
+          "模型供应商"
+        ],
+        "injected": [
+          "模型供应商",
+          "简历重点",
+          "会议记录格式",
+          "学习节奏",
+          "提醒风格"
+        ],
+        "query_recall_at_5": 1.0,
+        "context_injection_hit": 1.0,
+        "latency_ms": 6.25
+      },
+      {
+        "id": "mem_06",
+        "query": "帮我按平时习惯写一份本周周报",
+        "expected": [
+          "周报模板"
+        ],
+        "recalled": [
+          "周报模板",
+          "数据库备份习惯"
+        ],
+        "injected": [
+          "周报模板",
+          "数据库备份习惯",
+          "简历重点",
+          "会议记录格式",
+          "学习节奏",
+          "提醒风格"
+        ],
+        "query_recall_at_5": 1.0,
+        "context_injection_hit": 1.0,
+        "latency_ms": 6.82
+      },
+      {
+        "id": "mem_07",
+        "query": "帮我按我的习惯整理一下简历项目怎么写",
+        "expected": [
+          "简历重点"
+        ],
+        "recalled": [
+          "简历重点",
+          "数据库备份习惯"
+        ],
+        "injected": [
+          "简历重点",
+          "数据库备份习惯",
+          "会议记录格式",
+          "学习节奏",
+          "提醒风格"
+        ],
+        "query_recall_at_5": 1.0,
+        "context_injection_hit": 1.0,
+        "latency_ms": 6.59
+      },
+      {
+        "id": "mem_08",
+        "query": "怎么安排我们接下来的开发推进节奏？",
+        "expected": [
+          "学习节奏"
+        ],
+        "recalled": [
+          "学习节奏"
+        ],
+        "injected": [
+          "学习节奏",
+          "简历重点",
+          "会议记录格式",
+          "提醒风格"
+        ],
+        "query_recall_at_5": 1.0,
+        "context_injection_hit": 1.0,
+        "latency_ms": 6.19
+      }
+    ]
+  }
+}

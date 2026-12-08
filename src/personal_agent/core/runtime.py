@@ -14,6 +14,7 @@ from personal_agent.memory.store import MemoryStore
 from personal_agent.storage.db import EMPTY_USAGE, Database
 from personal_agent.tools import builtin, memory_tools
 from personal_agent.tools.filesystem import Workspace
+from personal_agent.tools.mcp_client import MCPManager
 from personal_agent.tools.registry import ToolRegistry
 from personal_agent.tools.web import WebTools
 
@@ -49,11 +50,12 @@ class Approvals:
 
 
 class Agent:
-    def __init__(self, settings: Settings, db: Database, llm: LLM):
+    def __init__(self, settings: Settings, db: Database, llm: LLM, mcp: MCPManager | None = None):
         self.settings = settings
         self.db = db
         self.llm = llm
-        self.knowledge = KnowledgeIndex(db, settings.index_pdf)
+        self.mcp = mcp
+        self.knowledge = KnowledgeIndex(db, settings.index_pdf, settings=settings)
         self.approvals = Approvals(settings.agent_approval_timeout)
         self.workspaces: dict[str, Workspace] = {}
         self.workspace_lock = Lock()
@@ -92,6 +94,8 @@ class Agent:
         workspace.register(registry)
         WebTools(self.settings).register(registry)
         memory_tools.register(registry, memory, self.knowledge, workspace)
+        if self.mcp is not None:
+            self.mcp.register_tools(registry)
         return registry
 
     async def complete(self, account, conversation, messages, emit, schemas=None, **kwargs):
@@ -112,9 +116,19 @@ class Agent:
         history = self.db.messages(conversation, after=current["summarized_through"])
         if pending is not None:
             history.append((0, pending))
-        preferences = [
-            {"key": item["key"], "value": item["value"]} for item in memory.recall(limit=8)
-        ]
+        if self.settings.retrieval_mode == "hybrid":
+            current_query = next(
+                (
+                    item.get("content") or ""
+                    for _, item in reversed(history)
+                    if item["role"] == "user"
+                ),
+                "",
+            )
+            recalled = await to_thread.run_sync(memory.recall_for_context, current_query)
+        else:
+            recalled = memory.recall(limit=8)
+        preferences = [{"key": item["key"], "value": item["value"]} for item in recalled]
         budget = (
             self.settings.llm_context_tokens
             - self.settings.llm_output_tokens
@@ -172,9 +186,7 @@ class Agent:
                         request = {
                             "call_id": call["id"],
                             "name": name,
-                            "arguments": tool.parameters.model_validate(args).model_dump(
-                                mode="json"
-                            ),
+                            "arguments": tool.event_arguments(args),
                         }
                         await emit("tool_call", **request)
                         result, status = await self.execute_tool(
@@ -217,7 +229,7 @@ class Agent:
 
     async def run(self, account: str, conversation: str, prompt: str, emit: Emit):
         logger = self.logger(account)
-        memory = MemoryStore(self.db, account)
+        memory = MemoryStore(self.db, account, settings=self.settings)
         registry = self.registry(account, memory)
         schemas = registry.schemas()
         user_message = {"role": "user", "content": prompt}

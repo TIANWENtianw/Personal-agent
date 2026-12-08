@@ -82,6 +82,44 @@ docker compose up --build -d
 
 旧版用户沿用 `agent_server_data/`。服务首次打开旧版数据库时，会保留账号 ID 与密码，并把已有历史和用量迁入名为「旧版对话」的对话。账号工作区位置保持一致。旧版账号使用 `AUTH_MODE=multi` 登录，免登录模式拥有独立的本地账号。
 
+## 混合检索（Hybrid RAG）
+
+默认用 SQLite FTS5 和向量余弦检索工作区，再用 RRF 合并候选排名。长期记忆会按当前问题召回相关条目，并补充近期记忆。默认在本地计算向量。配置 `EMBEDDING_MODEL` 可使用兼容的 `/embeddings` 接口，接口失败时回退到本地。用 `RETRIEVAL_MODE=fts` 可复现严格关键词检索和按时间注入记忆的基线。
+
+在 20 条知识检索和 8 条记忆用例上，知识库 Recall@5 从 **30.0% 提升到 100.0%**，MRR 从 **0.300 提升到 0.975**，精确关键词 Recall@1 为 **100.0%**。记忆查询 Recall@5 从 **0.0% 提升到 100.0%**，Top-8 注入命中率从 **62.5% 提升到 100.0%**。本地知识库检索平均 **10.74 ms**。 [评测对比](docs/eval-retrieval-comparison.md)
+
+## MCP 外部工具接入
+
+将 `MCP_CONFIG_PATH` 指向管理员维护的 JSON 文件，重启服务后自动发现工具。支持本地子进程 `stdio` 和返回 JSON 或 SSE 的 Streamable HTTP。只有配置在 `safe_tools` 里的原始工具名可以直接执行，其余工具沿用 Web 和终端的人工审批。工具注册名形如 `mcp__notes__list_items`。 [MCP 传输规范](https://modelcontextprotocol.io/specification/2025-03-26/basic/transports)
+
+```json
+{
+  "mcpServers": {
+    "notes": {
+      "command": "python",
+      "args": ["scripts/my_mcp_server.py"],
+      "safe_tools": ["list_items"]
+    },
+    "remote_docs": {
+      "url": "https://mcp.example.org/mcp",
+      "safe_tools": ["search_docs"]
+    }
+  }
+}
+```
+
+包含凭据的配置文件应放在仓库外。子进程只继承基础运行变量，额外变量由配置中的 `env` 提供。HTTP 连接默认只使用公开网络地址，可信的内网服务需显式设置 `allow_private_network: true`。多账号模式默认跳过 stdio，管理员可用 `MCP_ALLOW_MULTI_ACCOUNT=true` 启用可信的共享服务。外部服务的账号与数据访问范围由其自身配置决定。登录后，`GET /api/mcp/servers` 可查看连接状态及工具的审批级别。
+
+## 离线与端到端评测（Evals）
+
+离线检索套件在临时工作区运行。端到端套件使用已配置的模型 API，其中 MCP 工单用例使用本地模拟服务。若要给其余端到端用例接入单独的 MCP 配置，可显式添加 `--mcp-config 路径`。
+
+```sh
+uv run python -m evals.runner --suite retrieval --output docs/eval-hybrid.json
+uv run python -m evals.runner --compare docs/eval-baseline.json docs/eval-hybrid.json --markdown docs/eval-retrieval-comparison.md
+uv run python -m evals.runner --suite agent --live --output docs/eval-agent.json
+```
+
 ## 架构
 
 ```mermaid
@@ -94,7 +132,8 @@ flowchart LR
   Run --> Registry["工具注册与审批"]
   Registry --> Workspace["账号工作区"]
   Registry --> Search["联网检索"]
-  Registry --> Memory["记忆与 SQLite FTS5"]
+  Registry --> Memory["相关性记忆与混合检索"]
+  Registry --> MCP["MCP 外部工具"]
   Auth --> SQLite[("SQLite")]
   Context --> SQLite
   Memory --> SQLite

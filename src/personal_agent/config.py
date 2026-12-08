@@ -4,7 +4,7 @@ from typing import Literal
 from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
-from pydantic import BaseModel, Field, SecretStr, model_validator
+from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
 
 LOOPBACK = {"127.0.0.1", "::1", "localhost"}
 
@@ -34,20 +34,41 @@ class Settings(BaseModel):
     tavily_api_key: SecretStr = SecretStr("")
     serper_api_key: SecretStr = SecretStr("")
     index_pdf: bool = False
+    retrieval_mode: Literal["fts", "hybrid"] = "hybrid"
+    embedding_model: str = ""
+    embedding_base_url: str = ""
+    embedding_api_key: SecretStr = SecretStr("")
+    embedding_dimensions: int = Field(512, ge=64, le=4096)
+    mcp_config_path: Path | None = None
+    mcp_timeout: float = Field(30.0, gt=0, le=300)
+    mcp_allow_multi_account: bool = False
+
+    @field_validator("mcp_config_path", mode="before")
+    @classmethod
+    def optional_mcp_path(cls, value):
+        return None if isinstance(value, str) and not value.strip() else value
 
     @model_validator(mode="after")
     def validate_endpoints(self):
-        endpoint = urlsplit(self.llm_base_url)
-        if (
-            endpoint.scheme not in {"http", "https"}
-            or not endpoint.hostname
-            or endpoint.username is not None
-            or endpoint.query
-            or endpoint.fragment
-        ):
-            raise ValueError(
-                "LLM_BASE_URL 必须是 HTTP(S) API 根地址，例如 https://api.openai.com/v1"
-            )
+        endpoints = {"LLM_BASE_URL": self.llm_base_url}
+        if self.embedding_base_url:
+            endpoints["EMBEDDING_BASE_URL"] = self.embedding_base_url
+        for name, value in endpoints.items():
+            error = f"{name} 必须是 HTTP(S) API 根地址，例如 https://api.openai.com/v1"
+            try:
+                endpoint = urlsplit(value)
+                port = endpoint.port
+            except ValueError as exc:
+                raise ValueError(error) from exc
+            if (
+                endpoint.scheme not in {"http", "https"}
+                or not endpoint.hostname
+                or endpoint.username is not None
+                or port == 0
+                or "?" in value
+                or "#" in value
+            ):
+                raise ValueError(error)
         if self.public_origin:
             origin = urlsplit(self.public_origin)
             if (
