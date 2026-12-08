@@ -1,0 +1,23 @@
+services:
+  agent:
+    build: .
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+      HOST: 0.0.0.0
+      PORT: "8765"
+      LOCAL_CONTAINER: "true"
+    ports:
+      - "${AGENT_PUBLISH_HOST:-127.0.0.1}:${AGENT_PUBLISH_PORT:-8765}:8765"
+    volumes:
+      - agent-data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/healthz', timeout=2).close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  agent-data:

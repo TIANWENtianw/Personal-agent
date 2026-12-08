@@ -1,75 +1,118 @@
-# 从零开始学 AI Agent 开发（新手实战版）
+# Personal Agent
 
-这个项目用最少的 Python 代码、不依赖任何复杂框架，带你用 **4 个递进的小程序**彻底搞懂 AI Agent 的本质。
+一个可自托管的个人效率助手。用浏览器或终端调研公开资料、整理工作区文件、管理待办，并在新对话中继续使用已保存的偏好和笔记。后端基于 FastAPI 与 SQLite，Web 界面随 Python 包一起安装。
 
-## 一句话理解什么是 Agent
+![Personal Agent Web 界面的对话、工具卡片和工作区](docs/web-ui.png)
 
-> **Agent = 大模型（大脑） + 工具（手脚） + 循环（反复思考直到把事办成）**
+*演示截图使用模拟模型，展示写入调研笔记、查看工具参数和浏览工作区。*
 
-- 普通聊天机器人：你问一句，模型答一句（只能“动嘴”）。
-- AI Agent：你给一个目标，模型自己决定要不要查资料、算数学、写文件；拿到结果后再继续思考，直到任务真正完成（能“动手”）。
+## 快速开始
 
----
+安装 uv 后，克隆项目并复制环境变量模板。 [uv 安装指南](https://docs.astral.sh/uv/getting-started/installation/)
 
-## 第一步：配置你的 API
-
-在运行模型调用的机器上，打开或创建项目目录里的 `.env`，按 `变量名=值` 的格式设置 `LLM_API_KEY`、`LLM_BASE_URL` 和 `LLM_MODEL`。第 4 课只需要在服务端配置。
-
----
-
-## 第二步：按顺序运行 4 节课
-
-在本目录打开终端，直接用 `uv run` 运行（无需手动激活虚拟环境）：
-
-### 第 1 课：连上大模型（`01_hello_llm.py`）
-```powershell
-uv run 01_hello_llm.py
-```
-- **你会学到**：如何用代码给大模型发消息；理解 `system`（人设）、`user`（用户提问）、`assistant`（模型回答）三种角色。
-
-### 第 2 课：给大模型装上“手脚”（`02_llm_with_tool.py`）
-```powershell
-uv run 02_llm_with_tool.py
-```
-- **你会学到**：什么是 **Tool Calling（工具调用）**。大模型其实**不会自己运行代码**，它只是输出一个“请帮我调用 xxx 函数、参数是 yyy”的请求，由我们的 Python 代码执行后，再把结果告诉它。
-
-### 第 3 课：真正的最小 Agent（`03_minimal_agent.py`）
-```powershell
-uv run 03_minimal_agent.py
-```
-- **你会学到**：什么是 **Agent 循环（ReAct Loop）**。把“思考 → 调工具 → 看结果 → 再思考”放进一个 `while` 循环里，再加上文件读写工具，你就拥有了一个能帮你查时间、做计算、记笔记的真实 Agent！
-
-### 第 4 课：客户端 / 服务端 Agent 与实时日志
-
-在服务端项目目录配置 `.env` 中的 `LLM_API_KEY`、`LLM_BASE_URL` 和 `LLM_MODEL`。创建账号时，终端会提示输入并确认密码。
-
-```powershell
-uv run agent_server.py add-user alice
-uv run agent_server.py add-user bob
-uv run agent_server.py serve
+```sh
+git clone https://github.com/TIANWENtianw/Personal-agent.git
+cd Personal-agent
+cp .env.example .env
 ```
 
-在另一个终端启动客户端，输入已创建的用户名和密码。客户端仅使用 Python 标准库，`.env` 和模型密钥由服务端读取。
+PowerShell 中用 `Copy-Item .env.example .env` 复制配置。填入 `LLM_API_KEY`，按需修改 `LLM_BASE_URL` 和 `LLM_MODEL`，然后启动服务。
 
-```powershell
-uv run 04_agent_with_logging.py
+```sh
+uv run personal-agent serve
 ```
 
-- `/history` 查看当前账号的历史，`/usage` 查看该账号累计 Token，`/logout` 退出登录以切换账号，`exit` 关闭客户端。重新登录可以继续使用该账号的历史。
-- 终端实时显示回复、消息角色轨迹、耗时和工具调用。服务端将历史保存在 `agent_server_data/accounts.sqlite3`，按账号 ID 分开保存详细日志和工具文件。旧版 `logs/agent_trace.log` 与 `agent_workspace/` 缺少账号归属，新账号从空历史开始。
-- 默认地址为 `http://127.0.0.1:8765`。可用服务端 `serve --port 9000` 和客户端 `--server http://127.0.0.1:9000` 更换端口。远程访问时，用 HTTPS 反向代理转发到服务端并关闭流式响应缓冲，客户端通过 `--server https://你的服务域名` 连接。
-- 跨用户部署时，将服务端数据目录和 `.env` 放在仅服务端运行账号可读的位置。多人共用电脑时，使用各自的系统账号或终端会话，避免共享终端滚屏。
+默认使用本地免登录模式。打开本地 Web 界面，输入下方的示例任务。 [打开 Personal Agent](http://127.0.0.1:8765)
 
-你可以试着对它说：
-- `现在几点了？请把当前时间和一句鼓励我的话，写进 diary.txt 文件里`
-- `帮我算一下 128 * 37 + 456 是多少，再把结果追加写到 math.txt 里，然后读出来给我确认`
+> 查找 Python 官方 SQLite 全文检索资料，保留来源链接，把摘要保存成工作区 Markdown。记住我的调研笔记需要保留原始链接。
 
----
+新建对话后，可继续问「我对调研笔记有什么要求？找出刚才的 SQLite 笔记。」
 
-## 下一步怎么进阶？
+## 终端
 
-把这 4 节课跑通并看懂后，你可以按这个顺序继续挑战（随时让我陪你一起写）：
-1. **加一个联网搜索或查天气工具**（接入真实外部 API）
-2. **给 Agent 加“记忆”**（让它记住你的偏好、能检索本地文档 / RAG）
-3. **接入 MCP 工具**（复用社区现成的工具生态）
-4. **认识主流框架**（如 LangGraph、Google ADK、OpenAI Agents SDK）
+```sh
+uv run personal-agent chat
+uv run personal-agent chat --message "计算 0.1 + 0.2"
+uv run personal-agent chat --server https://agent.example.org --username alice
+```
+
+本地模式下，CLI 优先连接已启动的服务。服务未运行时，CLI 会为当前终端会话启动本地服务。多行输入用 Enter 换行，按 Esc 再按 Enter 发送。用 `/help` 查看命令，`/list` 与 `/use ID` 可继续既有对话，`/history`、`/usage`、`/memories` 可查看状态。交互模式会提示审批，单次 `--message` 会跳过需要审批的工具。
+
+## 自托管
+
+将 `AUTH_MODE` 设为 `multi`，创建一个或多个账号，再启动服务。
+
+```sh
+uv run personal-agent user add alice
+uv run personal-agent user list
+uv run personal-agent serve --host 0.0.0.0
+```
+
+公网访问时，用 HTTPS 反向代理，转发原始 Host，并关闭 SSE 缓冲。设置 `PUBLIC_ORIGIN=https://agent.example.org` 与 `COOKIE_SECURE=true`。运行单个服务进程，以便在同一进程内管理流式请求与审批。多账号使用独立工作区和对话，SQLite 中保存有过期时间的登录会话摘要。备份时应包含数据目录中的 SQLite 和工作区，可先停止服务再备份。
+
+### Docker Compose
+
+复制并填写 `.env` 后启动 Compose。
+
+```sh
+docker compose up --build -d
+```
+
+默认只向宿主机的 127.0.0.1:8765 发布端口。使用多账号时设为 `AUTH_MODE=multi`，并运行 `docker compose run --rm agent personal-agent user add alice`。在宿主反向代理上配置 HTTPS 或按需设置 `AGENT_PUBLISH_HOST` 与 `AGENT_PUBLISH_PORT`。Compose 使用命名卷 `agent-data`。容器访问宿主机的模型服务时，需使用从容器可达的地址。 [uv 的 Docker 指南](https://docs.astral.sh/uv/guides/integration/docker/)
+
+## 配置
+
+| 设置 | 用途 |
+| --- | --- |
+| `LLM_API_KEY`、`LLM_BASE_URL`、`LLM_MODEL` | 支持 Chat Completions 和工具调用的 OpenAI 兼容模型。使用本地 Ollama 时，API 根地址可填 `http://127.0.0.1:11434/v1`，密钥留空，模型填支持工具调用的已安装型号。 |
+| `LLM_CONTEXT_TOKENS`、`LLM_OUTPUT_TOKENS` | 设置模型上下文估算预算和单次输出上限。 |
+| `LLM_TIMEOUT`、`LLM_RETRIES`、`LLM_STREAM` | 单次模型请求超时、自动重试和是否优先流式调用。不支持上报流式用量时用估算值。 |
+| `AGENT_MAX_STEPS`、`AGENT_APPROVAL_TIMEOUT` | 每轮工具步骤上限，以及审批等待秒数。 |
+| `AUTH_MODE`、`SESSION_HOURS`、`COOKIE_SECURE`、`PUBLIC_ORIGIN` | 本地或多账号、会话有效期、HTTPS Cookie、代理公开 URL。 |
+| `HOST`、`PORT`、`DATA_DIR`、`WORKSPACE_MAX_BYTES` | 监听地址、端口、数据路径、单个工作区文件上限。 |
+| `SEARCH_PROVIDER`、`TAVILY_API_KEY`、`SERPER_API_KEY` | `auto` 优先使用已配置的 Tavily 或 Serper。无密钥时先查 DuckDuckGo，遇到验证或服务错误时改用 Bing RSS。也可显式选中 DuckDuckGo、Tavily 或 Serper。 |
+| `WEB_PUBLIC_DNS` | 网页抓取默认用系统 DNS。若本地代理返回合成地址，可设为 `cloudflare`，通过 HTTPS 解析公开域名。 |
+| `INDEX_PDF` | 默认索引 UTF-8 Markdown 和文本。要索引有文本层的 PDF，设置 `INDEX_PDF=true`，并执行 `uv run --extra pdf personal-agent serve`。PDF 取前 100 页。Compose 镜像已包含此扩展。 |
+
+服务从当前目录的 `.env` 读取配置，进程环境变量优先。Docker Compose 内部设置 `LOCAL_CONTAINER=true`，允许主机环回端口映射到容器，直接运行本地模式则使用默认环回绑定。模型供应商需支持 OpenAI 风格的工具调用，配置字段见 [环境变量模板](.env.example) 和 [OpenAI 工具调用文档](https://developers.openai.com/api/docs/guides/function-calling/)。
+
+文件工具可浏览子目录、读行区间、创建文件和搜索文本。精确编辑、删除文件和忘掉记忆，需要在当前 Web 或 CLI 对话里批准。删除的文件可从账号工作区的 `.trash/` 目录恢复。通过 Web 上传时采用新建语义，遇到重名会提示。文件工具、搜索和知识索引在服务端运行，模型提供方会收到完成当前任务所需的消息、已注入记忆和工具输出。公开搜索会向所选搜索服务发送查询。
+
+免费搜索使用公开网页入口，结果受服务可用性及限流影响。 [DuckDuckGo HTML](https://safe.duckduckgo.com/duckduckgo-help-pages/features/non-javascript) · [Bing 搜索 RSS](https://blogs.bing.com/search/2005/1/RSS-Feeds-for-Search-Results/)
+
+旧版用户沿用 `agent_server_data/`。服务首次打开旧版数据库时，会保留账号 ID 与密码，并把已有历史和用量迁入名为「旧版对话」的对话。账号工作区位置保持一致。旧版账号使用 `AUTH_MODE=multi` 登录，免登录模式拥有独立的本地账号。
+
+## 架构
+
+```mermaid
+flowchart LR
+  Web["Web UI"] --> API["FastAPI · REST / SSE"]
+  CLI["Rich CLI"] --> API
+  API --> Auth["账号与登录会话"]
+  API --> Run["Agent 循环"]
+  Run --> Context["上下文预算与摘要"]
+  Run --> Registry["工具注册与审批"]
+  Registry --> Workspace["账号工作区"]
+  Registry --> Search["联网检索"]
+  Registry --> Memory["记忆与 SQLite FTS5"]
+  Auth --> SQLite[("SQLite")]
+  Context --> SQLite
+  Memory --> SQLite
+```
+
+SSE 对话入口为 `POST /api/conversations/{id}/stream`，对应 `delta`、`tool_call`、`approval_required`、`tool_result` 和 `done` 等事件。审批通过 `POST /api/conversations/{id}/approvals/{approval_id}` 提交。Web 与 CLI 都可管理同一套会话数据。详见 [API 入口](src/personal_agent/server/app.py)。
+
+## 扩展工具
+
+用 `ToolRegistry.tool` 注册带类型注解和文档字符串的 Python 函数。可以将下方示例加入内置工具的 `register` 函数。 [内置工具实现](src/personal_agent/tools/builtin.py)
+
+```python
+@registry.tool
+def word_count(text: str) -> int:
+    """统计以空白分隔的词数。"""
+    return len(text.split())
+```
+
+使用 `@registry.tool(safety="confirm")` 请求运行前审批。提交工具前请参考项目的实现与验收约定。 [贡献指南](CONTRIBUTING.md)
+
+项目采用 MIT 协议，随包分发的前端库使用各自的许可证。 [MIT 协议](LICENSE) · [第三方许可声明](src/personal_agent/server/static/vendor/THIRD_PARTY_NOTICES.txt)

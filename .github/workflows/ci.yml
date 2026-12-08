@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.12"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        with:
+          version: "0.13.13"
+          enable-cache: true
+      - run: uv sync --locked --python ${{ matrix.python }} --extra pdf
+      - run: uv run --locked --no-sync ruff check
+      - run: uv run --locked --no-sync ruff format --check
+      - run: uv run --locked --no-sync pytest
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: cp .env.example .env
+      - run: docker compose config --quiet
+      - run: docker compose up --build --wait
+      - run: curl --fail --silent --show-error http://127.0.0.1:8765/healthz
+      - if: always()
+        run: docker compose down

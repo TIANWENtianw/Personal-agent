@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#161e19">
+  <title>Personal Agent</title>
+  <link rel="icon" href="/static/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/app.css">
+  <script defer src="/static/vendor/markdown-it.min.js"></script>
+  <script defer src="/static/vendor/highlight.min.js"></script>
+  <script defer src="/static/app.js"></script>
+</head>
+<body>
+  <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="spark" viewBox="0 0 24 24"><path d="M12 3c.8 5.1 3.9 8.2 9 9-5.1.8-8.2 3.9-9 9-.8-5.1-3.9-8.2-9-9 5.1-.8 8.2-3.9 9-9Z"/><path d="M19 2v4m-2-2h4"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="chat" viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.8-3.4A7.5 7.5 0 1 1 20 11.5Z"/></symbol>
+    <symbol id="more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+    <symbol id="panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+    <symbol id="folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+    <symbol id="file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v5h4m-9 4h6m-6 4h6"/></symbol>
+    <symbol id="memory" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4Z"/><path d="M12 7v5m-2.5-2.5h5"/></symbol>
+    <symbol id="upload" viewBox="0 0 24 24"><path d="M12 15V3m-4 4 4-4 4 4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></symbol>
+    <symbol id="right" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="left" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></symbol>
+    <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></symbol>
+    <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1.4 7M20 5v5h-5"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+    <symbol id="logout" viewBox="0 0 24 24"><path d="M10 4H5v16h5m0-8h10m-4-4 4 4-4 4"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m8 10 4 4 4-4"/></symbol>
+    <symbol id="tool" viewBox="0 0 24 24"><path d="M13 5a5 5 0 0 0-6 6L3.5 15a2.5 2.5 0 0 0 3.5 3.5l4-3.5a5 5 0 0 0 6-6l-3 3-3-3Z"/></symbol>
+  </svg>
+
+  <div id="layout" class="layout">
+    <button id="drawer-mask" class="drawer-mask" aria-label="关闭侧栏"></button>
+    <aside id="sidebar" class="sidebar" aria-label="对话菜单">
+      <div class="brand">
+        <span class="brand-mark"><svg><use href="#spark"/></svg></span>
+        <span>Personal <strong>Agent</strong></span>
+      </div>
+      <button id="new-chat" class="new-chat"><svg><use href="#plus"/></svg> 新建对话</button>
+      <div class="sidebar-label">最近对话</div>
+      <nav id="conversations" class="conversations" aria-label="最近对话"></nav>
+      <div class="sidebar-bottom">
+        <button id="memories" class="sidebar-link"><svg><use href="#memory"/></svg> 长期记忆</button>
+        <div class="session"><span class="signal"></span><span id="session-label">本地模式</span>
+          <button id="logout" class="icon-button" aria-label="退出登录" title="退出登录" hidden><svg><use href="#logout"/></svg></button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="top-title">
+          <button id="toggle-sidebar" class="icon-button mobile-sidebar" aria-label="显示对话菜单" aria-controls="sidebar" aria-expanded="false"><svg><use href="#panel"/></svg></button>
+          <span id="conversation-title">新对话</span>
+          <details id="chat-menu" class="chat-menu" hidden>
+            <summary class="icon-button" aria-label="对话操作"><svg><use href="#more"/></svg></summary>
+            <div class="menu">
+              <button id="rename-chat">重命名</button>
+              <button id="delete-chat" class="danger">删除对话</button>
+            </div>
+          </details>
+        </div>
+        <div class="top-actions">
+          <span id="model" class="model" title="当前模型"><i></i><span>连接中</span></span>
+          <button id="toggle-files" class="icon-button file-toggle" aria-label="切换工作区文件" aria-expanded="false" aria-controls="files-panel" title="工作区文件"><svg><use href="#folder"/></svg></button>
+        </div>
+      </header>
+
+      <section id="chat-scroll" class="chat-scroll" aria-label="对话内容">
+        <section id="welcome" class="welcome">
+          <div class="welcome-mark"><svg><use href="#spark"/></svg></div>
+          <h1>今天想完成什么？</h1>
+          <p>查找资料、整理笔记，或接着推进手头的待办。</p>
+          <div class="suggestions">
+            <button class="suggestion" data-prompt="帮我查找关于这个主题的资料：">
+              <span class="suggestion-icon green"><svg><use href="#globe"/></svg></span>
+              <span><strong>联网调研</strong><small>查找资料与来源</small></span>
+              <svg class="suggestion-arrow"><use href="#right"/></svg>
+            </button>
+            <button class="suggestion" data-prompt="帮我在工作区笔记中查找：">
+              <span class="suggestion-icon violet"><svg><use href="#search"/></svg></span>
+              <span><strong>检索笔记</strong><small>查询工作区文档</small></span>
+              <svg class="suggestion-arrow"><use href="#right"/></svg>
+            </button>
+            <button class="suggestion" data-prompt="帮我把以下事项整理成待办清单，并写入工作区 Markdown：">
+              <span class="suggestion-icon amber"><svg><use href="#file"/></svg></span>
+              <span><strong>整理待办</strong><small>生成 Markdown 清单</small></span>
+              <svg class="suggestion-arrow"><use href="#right"/></svg>
+            </button>
+          </div>
+        </section>
+        <div id="messages" class="messages" role="log" aria-label="对话消息"></div>
+      </section>
+
+      <div class="compose-area">
+        <form id="composer" class="composer">
+          <label class="sr-only" for="prompt">输入消息</label>
+          <textarea id="prompt" rows="1" maxlength="12000" placeholder="给 Personal Agent 发消息…"></textarea>
+          <button type="submit" id="send" class="send" aria-label="发送消息" title="发送消息"><svg><use href="#arrow"/></svg></button>
+          <button type="button" id="stop-run" class="send stop-run" aria-label="停止生成" title="停止生成" hidden><svg><use href="#stop"/></svg></button>
+        </form>
+        <div class="compose-meta"><span>Enter 发送 · Shift + Enter 换行</span><span id="usage">本轮 0 · 累计 0 Token</span></div>
+      </div>
+    </main>
+
+    <aside id="files-panel" class="files-panel" aria-label="工作区文件">
+      <header class="files-header">
+        <span class="files-icon"><svg><use href="#folder"/></svg></span>
+        <div><h2>工作区</h2><p>文件与笔记</p></div>
+        <button id="refresh-files" class="icon-button" title="刷新" aria-label="刷新工作区"><svg><use href="#refresh"/></svg></button>
+        <button id="close-files" class="icon-button close-files" title="收起" aria-label="收起工作区"><svg><use href="#close"/></svg></button>
+      </header>
+      <button id="dropzone" class="dropzone">
+        <span class="upload-icon"><svg><use href="#upload"/></svg></span>
+        <strong>上传文件</strong><small>拖放文件或点击选择</small>
+      </button>
+      <input type="file" id="file-input" multiple hidden>
+      <div class="files-location">
+        <button id="up-files" class="icon-button" aria-label="返回上级目录" hidden><svg><use href="#left"/></svg></button>
+        <span id="file-path">全部文件</span>
+      </div>
+      <div id="files" class="file-list"></div>
+    </aside>
+  </div>
+
+  <dialog id="memory-dialog" class="drawer">
+    <header><div><p class="muted">跨会话使用</p><h2>长期记忆</h2></div><button class="icon-button" data-close="memory-dialog" aria-label="关闭长期记忆"><svg><use href="#close"/></svg></button></header>
+    <form id="memory-form" class="stack">
+      <label>键<input id="memory-key" required maxlength="80" placeholder="例如 写作风格"></label>
+      <label>内容<textarea id="memory-value" required maxlength="500" rows="3" placeholder="例如 优先使用短句"></textarea></label>
+      <button class="primary">保存记忆</button>
+    </form>
+    <div id="memory-list" class="memory-list"></div>
+  </dialog>
+
+  <dialog id="login-dialog" class="small-dialog">
+    <form id="login-form" class="stack">
+      <div class="brand-mark"><svg><use href="#spark"/></svg></div><h1>登录 Personal Agent</h1>
+      <label>用户名<input id="username" autocomplete="username" required maxlength="64"></label>
+      <label>密码<input id="password" type="password" autocomplete="current-password" required maxlength="256"></label>
+      <p id="login-error" class="danger" role="alert" hidden></p>
+      <button class="primary">登录</button>
+    </form>
+  </dialog>
+
+  <dialog id="action-dialog" class="small-dialog">
+    <form id="action-form" method="dialog" class="stack">
+      <h2 id="action-title"></h2><p id="action-description" class="muted" hidden></p>
+      <input id="action-value" aria-label="对话标题" maxlength="120" hidden>
+      <div class="dialog-actions"><button value="cancel" class="secondary" formnovalidate>取消</button><button id="action-submit" value="ok" class="primary">确认</button></div>
+    </form>
+  </dialog>
+
+  <output id="toast" class="toast" aria-live="polite" hidden></output>
+</body>
+</html>
