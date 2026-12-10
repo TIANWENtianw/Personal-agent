@@ -501,6 +501,16 @@ async function boot() {
   const status = await request("/api/status");
   byId("model").lastElementChild.textContent = status.model;
   byId("session-label").textContent = status.auth_mode === "local" ? "本地模式" : "多账号模式";
+  if (status.demo_examples) {
+    byId("session-label").textContent = "离线演示 · 模拟模型";
+    byId("welcome").querySelector("p").textContent = "选择示例并发送，可查看实际工具结果和审批。";
+    document.querySelectorAll("[data-prompt]").forEach((suggestion, index) => {
+      const example = status.demo_examples[index];
+      suggestion.dataset.prompt = example.prompt;
+      suggestion.querySelector("strong").textContent = example.title;
+      suggestion.querySelector("small").textContent = example.description;
+    });
+  }
   byId("logout").hidden = status.auth_mode === "local";
   byId("dropzone").title = "单个文件上限 " + sizeLabel(status.workspace_max_bytes);
   if (!status.authenticated) return showLogin();

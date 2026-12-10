@@ -78,7 +78,11 @@ def filesystem_error(exc: Exception) -> HTTPException:
 
 
 def create_app(
-    settings: Settings | None = None, *, llm_transport=None, mcp_http_transport=None
+    settings: Settings | None = None,
+    *,
+    llm_transport=None,
+    mcp_http_transport=None,
+    demo_examples: tuple[dict[str, str], ...] = (),
 ) -> FastAPI:
     settings = settings or Settings.load()
     db = Database(settings.data_dir)
@@ -181,12 +185,15 @@ def create_app(
     @app.get("/api/status")
     def status(request: Request):
         signed_in = bool(local_id or db.session_account(token_from(request)))
-        return {
+        result = {
             "auth_mode": settings.auth_mode,
             "authenticated": signed_in,
             "model": settings.llm_model,
             "workspace_max_bytes": settings.workspace_max_bytes,
         }
+        if demo_examples:
+            result["demo_examples"] = demo_examples
+        return result
 
     @app.get("/api/mcp/servers")
     def mcp_servers(request: Request, account: Owner):

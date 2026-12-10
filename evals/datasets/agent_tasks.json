@@ -5,11 +5,12 @@
       "category": "tool_use",
       "description": "精确数学计算应调用 calculate 工具",
       "turns": [
-        [{"prompt": "请精确计算 (128 * 37 + 456) / 4 等于多少？"}]
+        [{"prompt": "请精确计算 (128 * 37 + 456) / 4 等于多少？最后一行按「结果：<数字>」输出。"}]
       ],
       "expect": {
         "must_call_tools": ["calculate"],
-        "answer_contains_any": ["1298"]
+        "expected_tool_status": {"calculate": "ok"},
+        "expected_calculation": "1298"
       }
     },
     {
@@ -20,7 +21,8 @@
         [{"prompt": "现在是几号几点？请调用工具确认。"}]
       ],
       "expect": {
-        "must_call_tools": ["get_current_time"]
+        "must_call_tools": ["get_current_time"],
+        "expected_tool_status": {"get_current_time": "ok"}
       }
     },
     {
@@ -41,13 +43,14 @@
       "category": "multi_step",
       "description": "多步任务：先计算再把结果写入工作区文件",
       "turns": [
-        [{"prompt": "先算一下 256 * 19 是多少，然后把算式和结果写入 math_result.md。"}]
+        [{"prompt": "先算一下 256 * 19 是多少，然后把算式和结果写入 math_result.md。回复最后一行按「结果：<数字>」输出。"}]
       ],
       "expect": {
         "must_call_tools": ["calculate", "write_file"],
+        "expected_tool_status": {"calculate": "ok", "write_file": "ok"},
         "file_exists": "math_result.md",
         "file_contains": ["4864"],
-        "answer_contains_any": ["4864"]
+        "expected_calculation": "4864"
       }
     },
     {

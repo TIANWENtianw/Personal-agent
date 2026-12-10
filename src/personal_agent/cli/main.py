@@ -6,6 +6,8 @@ import sys
 import time
 from contextlib import closing, contextmanager, suppress
 from getpass import getpass
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import httpx
 import uvicorn
@@ -21,6 +23,7 @@ from rich.table import Table
 from rich.text import Text
 
 from personal_agent.config import LOOPBACK, Settings
+from personal_agent.demo import create_demo_app
 from personal_agent.server.app import create_app
 from personal_agent.storage.db import Database
 
@@ -315,6 +318,8 @@ def main(argv=None):
     serve = groups.add_parser("serve", help="启动 Web UI 和 API")
     serve.add_argument("--host")
     serve.add_argument("--port", type=int)
+    demo = groups.add_parser("demo", help="运行无需模型密钥的本地演示")
+    demo.add_argument("--port", type=int, default=8766)
     terminal = groups.add_parser("chat", help="使用终端对话")
     terminal.add_argument("--server", help="服务端 URL")
     terminal.add_argument("--conversation", help="继续已有对话（可用 ID 前缀）")
@@ -327,6 +332,11 @@ def main(argv=None):
     actions.add_parser("list", help="列出用户")
     args = parser.parse_args(argv)
     try:
+        if args.command == "demo":
+            with TemporaryDirectory(prefix="personal-agent-demo-") as data_dir:
+                app = create_demo_app(Path(data_dir), args.port)
+                uvicorn.run(app, host="127.0.0.1", port=args.port, workers=1, proxy_headers=False)
+            return 0
         settings = Settings.load(
             **{
                 name: value

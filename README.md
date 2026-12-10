@@ -6,6 +6,14 @@
 
 *演示截图使用模拟模型，展示写入调研笔记、查看工具参数和浏览工作区。*
 
+## 无密钥演示
+
+```sh
+uv run personal-agent demo
+```
+
+打开 [本地演示](http://127.0.0.1:8766)，选择一个示例并发送。三个场景分别展示混合检索、旧记忆召回和文件修改审批。演示使用预设模型回复、真实工具和临时数据目录，无需配置 `.env` 或调用模型 API。 [两分钟演示与简历要点](docs/portfolio.md)
+
 ## 快速开始
 
 安装 uv 后，克隆项目并复制环境变量模板。 [uv 安装指南](https://docs.astral.sh/uv/getting-started/installation/)
@@ -113,6 +121,8 @@ docker compose up --build -d
 ## 离线与端到端评测（Evals）
 
 离线检索套件在临时工作区运行。端到端套件使用已配置的模型 API，其中 MCP 工单用例使用本地模拟服务。若要给其余端到端用例接入单独的 MCP 配置，可显式添加 `--mcp-config 路径`。
+
+仓库中的 `docs/eval-agent.json` 记录的是 10 项任务的历史运行。当前套件有 12 项任务，数值题检查计算工具返回值和最终答案是否都与预期数值一致。历史成绩应按其运行时的用例和判分口径解读。
 
 ```sh
 uv run python -m evals.runner --suite retrieval --output docs/eval-hybrid.json

@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 import httpx
 
 from personal_agent.config import Settings
+from personal_agent.demo import DRAFT, EXAMPLES, PREFERENCE, RUNBOOK, create_demo_app
 from personal_agent.server.app import create_app
 from personal_agent.tools.web import WebTools
 
@@ -65,6 +66,51 @@ async def start(client, title):
     response = await client.post("/api/conversations", json={"title": title})
     assert response.status_code == 201
     return "/api/conversations/" + response.json()["id"]
+
+
+def test_portfolio_demo_uses_real_retrieval_memory_and_approval(tmp_path):
+    async def run():
+        app = create_demo_app(tmp_path)
+        async with serving(app) as client:
+            status = (await client.get("/api/status")).json()
+            assert status["model"] == "离线演示" and status["demo_examples"] == list(EXAMPLES)
+            assert (await client.get("/api/mcp/servers")).json() == {"servers": []}
+            for example, tool, expected in (
+                (EXAMPLES[0], "search_knowledge", [RUNBOOK, "5 分钟", "2%"]),
+                (EXAMPLES[1], "recall", [PREFERENCE, "后续负责人"]),
+            ):
+                path = await start(client, example["title"])
+                frames = events(
+                    await client.post(path + "/stream", json={"message": example["prompt"]})
+                )
+                result = next(data for name, data in frames if name == "tool_result")
+                assert result["name"] == tool and result["status"] == "ok"
+                answer = "".join(data["text"] for name, data in frames if name == "delta")
+                assert all(piece in answer for piece in expected)
+
+            example = EXAMPLES[2]
+            path = await start(client, example["title"])
+            for approved, status, label in (
+                (False, "skipped", "状态：草稿"),
+                (True, "ok", "状态：已完成"),
+            ):
+                pending = asyncio.create_task(
+                    client.post(path + "/stream", json={"message": example["prompt"]})
+                )
+                async with asyncio.timeout(3):
+                    while not app.state.agent.approvals.pending:
+                        await asyncio.sleep(0.01)
+                approval_id = next(iter(app.state.agent.approvals.pending))
+                decision = await client.post(
+                    path + "/approvals/" + approval_id, json={"approved": approved}
+                )
+                assert decision.status_code == 204
+                result = next(data for name, data in events(await pending) if name == "tool_result")
+                assert result["name"] == "edit_file" and result["status"] == status
+                file = await client.get("/api/files/download", params={"path": DRAFT})
+                assert label in file.content.decode("utf-8")
+
+    asyncio.run(run())
 
 
 def test_end_to_end_research_note_and_cross_session_memory(tmp_path, monkeypatch):

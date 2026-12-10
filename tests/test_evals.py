@@ -2,9 +2,11 @@ import asyncio
 import json
 
 import httpx
+import pytest
 
 from evals.runner import (
     DATASETS_DIR,
+    check_agent_task_expectation,
     evaluate_agent_tasks,
     evaluate_retrieval,
     format_comparison_markdown,
@@ -12,6 +14,7 @@ from evals.runner import (
     reciprocal_rank,
 )
 from personal_agent.config import Settings
+from personal_agent.tools.filesystem import Workspace
 
 
 def test_retrieval_metrics():
@@ -19,6 +22,35 @@ def test_retrieval_metrics():
     assert recall_at_k(["a.md", "b.md", "c.md"], ["b.md"], 2) == 1.0
     assert reciprocal_rank(["a.md", "b.md", "c.md"], ["b.md"]) == 0.5
     assert reciprocal_rank(["a.md", "c.md"], ["missing.md"]) == 0.0
+
+
+@pytest.mark.parametrize(
+    ("answer", "status", "tool_result", "passed"),
+    [
+        ("答复。\n结果：1,298.0", "ok", "1298", True),
+        ("结果：12980", "ok", "1298", False),
+        ("结果：1298", "error", "计算出错", False),
+        ("结果：1298", "ok", "1", False),
+        ("我猜是 1298，但没有确定。", "ok", "1298", False),
+    ],
+)
+def test_numeric_eval_requires_exact_final_answer_and_successful_tool(
+    tmp_path, answer, status, tool_result, passed
+):
+    dataset = json.loads((DATASETS_DIR / "agent_tasks.json").read_text(encoding="utf-8"))
+    case = next(task for task in dataset["tasks"] if task["id"] == "tool_calc_01")
+    result, failures = check_agent_task_expectation(
+        case["expect"],
+        final_answer=answer,
+        called_tools=["calculate"],
+        approvals_requested=[],
+        tool_results={"calculate": [{"status": status, "result": tool_result}]},
+        runtime_errors=[],
+        summarized=False,
+        workspace=Workspace(tmp_path, 1024),
+    )
+    assert result is passed
+    assert bool(failures) is not passed
 
 
 def test_retrieval_eval_runs_on_dataset():

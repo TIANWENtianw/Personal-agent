@@ -14,12 +14,14 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import re
 import sys
 import tempfile
 import time
 from collections import defaultdict
 from contextlib import AsyncExitStack
 from datetime import datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -36,6 +38,9 @@ from personal_agent.tools.mcp_client import MCPManager
 
 DATASETS_DIR = Path(__file__).parent / "datasets"
 MCP_FIXTURE = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "mock_mcp_server.py"
+RESULT_LINE = re.compile(
+    r"结果[：:]\s*(?P<number>[+-]?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?)\s*[。.]?"
+)
 
 
 def recall_at_k(retrieved: list[str], expected: list[str], k: int) -> float:
@@ -177,7 +182,7 @@ def check_agent_task_expectation(
     final_answer: str,
     called_tools: list[str],
     approvals_requested: list[str],
-    tool_statuses: dict[str, list[str]],
+    tool_results: dict[str, list[dict]],
     runtime_errors: list[str],
     summarized: bool,
     workspace: Workspace,
@@ -186,6 +191,9 @@ def check_agent_task_expectation(
     failures: list[str] = [f"运行时错误: {err}" for err in runtime_errors]
     called_set = set(called_tools)
     approval_set = set(approvals_requested)
+    tool_statuses = {
+        name: [item["status"] for item in results] for name, results in tool_results.items()
+    }
 
     if expect.get("must_summarize") and not summarized:
         failures.append("未触发预期的上下文滚动摘要（summarized_through 仍为 0）")
@@ -220,6 +228,18 @@ def check_agent_task_expectation(
         lower_answer = final_answer.casefold()
         if not any(kw.casefold() in lower_answer for kw in keywords):
             failures.append(f"回答未包含预期关键词 {keywords} (实际: {final_answer[:120]})")
+
+    if (expected_number := expect.get("expected_calculation")) is not None:
+        number = Decimal(expected_number)
+        lines = final_answer.strip().splitlines()
+        match = RESULT_LINE.fullmatch(lines[-1].strip()) if lines else None
+        if match is None or Decimal(match["number"].replace(",", "")) != number:
+            failures.append(f"最后一行应给出精确数值：结果：{expected_number}")
+        if not any(
+            item["status"] == "ok" and Decimal(item["result"]) == number
+            for item in tool_results.get("calculate", [])
+        ):
+            failures.append(f"计算工具未成功返回预期数值 {expected_number}")
 
     if expected_file := expect.get("file_exists"):
         try:
@@ -274,7 +294,7 @@ async def run_single_agent_task(
 
         called_tools: list[str] = []
         approvals_requested: list[str] = []
-        tool_statuses: dict[str, list[str]] = defaultdict(list)
+        tool_results: dict[str, list[dict]] = defaultdict(list)
         runtime_errors: list[str] = []
         summarized = False
         tool_errors = 0
@@ -315,7 +335,9 @@ async def run_single_agent_task(
                                 called_tools.append(data["name"])
                             elif event == "tool_result":
                                 status = data["status"]
-                                tool_statuses[data["name"]].append(status)
+                                tool_results[data["name"]].append(
+                                    {"status": status, "result": data["result"]}
+                                )
                                 if status == "error":
                                     tool_errors += 1
                             elif event == "approval_required":
@@ -346,7 +368,7 @@ async def run_single_agent_task(
             final_answer=final_answer,
             called_tools=called_tools,
             approvals_requested=approvals_requested,
-            tool_statuses=tool_statuses,
+            tool_results=tool_results,
             runtime_errors=runtime_errors,
             summarized=summarized,
             workspace=workspace,
@@ -360,7 +382,9 @@ async def run_single_agent_task(
         "failures": failures,
         "called_tools": called_tools,
         "approvals_requested": approvals_requested,
-        "tool_statuses": dict(tool_statuses),
+        "tool_statuses": {
+            name: [item["status"] for item in results] for name, results in tool_results.items()
+        },
         "tool_errors": tool_errors,
         "elapsed_s": elapsed_s,
         "avg_ttft_s": round(sum(ttft_samples) / len(ttft_samples), 2) if ttft_samples else None,
