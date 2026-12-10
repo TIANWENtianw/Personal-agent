@@ -184,12 +184,19 @@ function showHistory(rows) {
   bottom(true);
 }
 
-function displayUsage(total, turn) {
+function displayUsage(total, turn, telemetry) {
   const format = value => Number(value || 0).toLocaleString();
   const target = byId("usage");
   const estimated = total?.estimated_calls ? "（含估算）" : "";
   target.textContent = "本轮 " + format(turn?.total) + " · 累计 " + format(total?.total) + " Token" + estimated;
   target.title = "累计输入 " + format(total?.prompt) + " · 累计输出 " + format(total?.completion);
+  if (telemetry) {
+    target.textContent += " · " + format(telemetry.wall_ms) + " ms";
+    target.title += " · 工具 " + format(telemetry.tool_ms) + " ms";
+    if (telemetry.cached_prompt_tokens > 0) {
+      target.title += " · 本轮缓存命中 " + format(telemetry.cached_prompt_tokens) + " Token";
+    }
+  }
 }
 
 async function refreshUsage() {
@@ -352,7 +359,7 @@ function renderStream(run, kind, data) {
       break;
     case "done":
       run.finished = true;
-      displayUsage(data.total, data.usage);
+      displayUsage(data.total, data.usage, data.telemetry);
       break;
   }
 }

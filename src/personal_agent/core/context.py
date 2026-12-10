@@ -19,6 +19,15 @@ def estimate(value) -> int:
     return (len(dump(value).encode("utf-8")) + 2) // 3
 
 
+def cached_tokens_for(reported: dict) -> int:
+    details = reported.get("prompt_tokens_details")
+    nested = details.get("cached_tokens") if isinstance(details, dict) else None
+    for value in (reported.get("prompt_cache_hit_tokens"), nested):
+        if type(value) is int and value >= 0:
+            return value
+    return 0
+
+
 def usage_for(reported: dict, messages, output, schemas=None) -> dict:
     prompt, completion = reported.get("prompt_tokens"), reported.get("completion_tokens")
     estimated = type(prompt) is not int or type(completion) is not int

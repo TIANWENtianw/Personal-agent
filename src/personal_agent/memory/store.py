@@ -1,3 +1,4 @@
+import re
 from typing import Annotated
 
 from pydantic import Field
@@ -6,7 +7,15 @@ from personal_agent.config import Settings
 from personal_agent.storage.db import Database, now
 from personal_agent.tools.registry import ToolRegistry
 
-from .embeddings import cosine_similarity, lexical_features, normalize, project_features
+from .embeddings import (
+    CJK,
+    TERMS,
+    clean_query,
+    cosine_similarity,
+    lexical_features,
+    normalize,
+    project_features,
+)
 
 
 class MemoryStore:
@@ -61,6 +70,10 @@ class MemoryStore:
         query = normalize(query).strip()
         if not query:
             return self._recall_like("", limit)
+        if self.settings.retrieval_mode == "fts":
+            return self._recall_like(query, limit)
+        if self.settings.retrieval_mode == "fts_relaxed":
+            return self._recall_relaxed(query, limit)
         features = lexical_features(query)
         if not features:
             return []
@@ -89,6 +102,27 @@ class MemoryStore:
         ranked.sort(key=lambda item: (-item[0], item[1]))
         return [entry for _, _, entry in ranked[:limit]]
 
+    def _recall_relaxed(self, query: str, limit: int) -> list[dict]:
+        terms = set()
+        for word in TERMS.findall(clean_query(query)):
+            if len(word) > 1 and re.fullmatch(rf"[{CJK}]+", word):
+                terms.update(word[i : i + 2] for i in range(len(word) - 1))
+            else:
+                terms.add(word)
+        ranked = []
+        for entry in self._recall_like("", -1):
+            key = entry["key"]
+            value = normalize(entry["value"])
+            score = sum(
+                len(word) * (2 if word in key else 1)
+                for word in terms
+                if word in key or word in value
+            )
+            if score:
+                ranked.append((score, entry))
+        ranked.sort(key=lambda item: -item[0])
+        return [entry for _, entry in ranked[:limit]]
+
     def recall_for_context(self, query: str) -> list[dict]:
         if self.settings.retrieval_mode == "fts" or not query.strip():
             return self.recall(limit=8)
@@ -114,5 +148,5 @@ class MemoryStore:
 
     def register(self, registry: ToolRegistry) -> None:
         registry.tool(self.remember)
-        registry.tool(self.recall)
+        registry.tool(self.recall, parallel=True)
         registry.tool(self.forget, safety="confirm")

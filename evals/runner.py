@@ -41,6 +41,27 @@ MCP_FIXTURE = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "mock
 RESULT_LINE = re.compile(
     r"结果[：:]\s*(?P<number>[+-]?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?)\s*[。.]?"
 )
+URL = re.compile(r"""https?://[^\s<>"'“”‘’`、。，；！？）】》]+""", re.IGNORECASE)
+RETRIEVAL_MODES = ("fts", "fts_relaxed", "hybrid")
+
+
+def urls_in(text: str) -> list[str]:
+    urls = []
+    for match in URL.finditer(text):
+        url = match[0].rstrip(".,;:!")
+        while url and (
+            (url.endswith(")") and url.count(")") > url.count("("))
+            or (url.endswith("]") and url.count("]") > url.count("["))
+        ):
+            url = url[:-1].rstrip(".,;:!")
+        urls.append(url)
+    return urls
+
+
+def check_url_grounding(answer: str, allowed_texts: list[str]) -> tuple[bool, list[str]]:
+    allowed = {url for text in allowed_texts for url in urls_in(text)}
+    unsupported = [url for url in dict.fromkeys(urls_in(answer)) if url not in allowed]
+    return not unsupported, unsupported
 
 
 def recall_at_k(retrieved: list[str], expected: list[str], k: int) -> float:
@@ -114,7 +135,7 @@ def evaluate_retrieval(
         memory_details: list[dict[str, Any]] = []
         for case in dataset.get("memory_cases", []):
             t0 = time.perf_counter()
-            if cfg.retrieval_mode == "hybrid":
+            if cfg.retrieval_mode != "fts":
                 recalled = memory_store.recall_relevant(case["query"], limit=5)
             else:
                 recalled = memory_store.recall(case["query"], limit=5)
@@ -186,6 +207,7 @@ def check_agent_task_expectation(
     runtime_errors: list[str],
     summarized: bool,
     workspace: Workspace,
+    allowed_texts: list[str] | None = None,
 ) -> tuple[bool, list[str]]:
     """Verify a completed agent task against declarative expectations."""
     failures: list[str] = [f"运行时错误: {err}" for err in runtime_errors]
@@ -228,6 +250,11 @@ def check_agent_task_expectation(
         lower_answer = final_answer.casefold()
         if not any(kw.casefold() in lower_answer for kw in keywords):
             failures.append(f"回答未包含预期关键词 {keywords} (实际: {final_answer[:120]})")
+
+    if expect.get("must_ground_urls"):
+        _, unsupported = check_url_grounding(final_answer, allowed_texts or [])
+        if unsupported:
+            failures.append(f"回答引用了缺少来源的 URL：{', '.join(unsupported)}")
 
     if (expected_number := expect.get("expected_calculation")) is not None:
         number = Decimal(expected_number)
@@ -295,6 +322,8 @@ async def run_single_agent_task(
         called_tools: list[str] = []
         approvals_requested: list[str] = []
         tool_results: dict[str, list[dict]] = defaultdict(list)
+        allowed_texts = list(task.get("setup_files", {}).values())
+        telemetry_samples = []
         runtime_errors: list[str] = []
         summarized = False
         tool_errors = 0
@@ -318,6 +347,7 @@ async def run_single_agent_task(
                 for conv_index, conv_turns in enumerate(task["turns"], start=1):
                     conv = db.new_conversation(account, f"{task['id']}-c{conv_index}")["id"]
                     for turn in conv_turns:
+                        allowed_texts.append(turn["prompt"])
                         turn_start = time.perf_counter()
                         first_token_seen = False
                         chunks: list[str] = []
@@ -340,6 +370,8 @@ async def run_single_agent_task(
                                 )
                                 if status == "error":
                                     tool_errors += 1
+                                elif status == "ok":
+                                    allowed_texts.append(data["result"])
                             elif event == "approval_required":
                                 name = data["name"]
                                 approvals_requested.append(name)
@@ -350,6 +382,8 @@ async def run_single_agent_task(
                             elif event == "error":
                                 runtime_errors.append(str(data.get("message", "未知错误")))
                             elif event == "done":
+                                if telemetry := data.get("telemetry"):
+                                    telemetry_samples.append(telemetry)
                                 usage = data.get("usage", {})
                                 for key in total_usage:
                                     total_usage[key] += usage.get(key, 0)
@@ -372,6 +406,7 @@ async def run_single_agent_task(
             runtime_errors=runtime_errors,
             summarized=summarized,
             workspace=workspace,
+            allowed_texts=allowed_texts,
         )
 
     return {
@@ -389,6 +424,12 @@ async def run_single_agent_task(
         "elapsed_s": elapsed_s,
         "avg_ttft_s": round(sum(ttft_samples) / len(ttft_samples), 2) if ttft_samples else None,
         "usage": total_usage,
+        "telemetry": telemetry_samples,
+        "urls_grounded": (
+            check_url_grounding(final_answer, allowed_texts)[0]
+            if task["expect"].get("must_ground_urls")
+            else None
+        ),
         "final_answer_preview": final_answer[:200],
     }
 
@@ -408,6 +449,8 @@ async def evaluate_agent_tasks(
     total = len(results)
     passed_count = sum(1 for r in results if r["passed"])
     ttfts = [r["avg_ttft_s"] for r in results if r["avg_ttft_s"] is not None]
+    grounded = [r["urls_grounded"] for r in results if r["urls_grounded"] is not None]
+    telemetry = [turn for r in results for turn in r["telemetry"]]
     by_cat: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for row in results:
         by_cat[row["category"]].append(row)
@@ -427,6 +470,19 @@ async def evaluate_agent_tasks(
             "prompt_tokens": sum(r["usage"]["prompt"] for r in results),
             "completion_tokens": sum(r["usage"]["completion"] for r in results),
             "total_tokens": sum(r["usage"]["total"] for r in results),
+            "url_grounding_cases": len(grounded),
+            "url_grounding_rate": round(sum(grounded) / len(grounded), 4) if grounded else None,
+            "avg_llm_ms": (
+                round(sum(turn["llm_ms"] for turn in telemetry) / len(telemetry), 2)
+                if telemetry
+                else None
+            ),
+            "avg_tool_ms": (
+                round(sum(turn["tool_ms"] for turn in telemetry) / len(telemetry), 2)
+                if telemetry
+                else None
+            ),
+            "cached_prompt_tokens": sum(turn["cached_prompt_tokens"] for turn in telemetry),
             "by_category": {
                 cat: {
                     "passed": sum(1 for r in rows if r["passed"]),
@@ -530,6 +586,71 @@ def format_comparison_markdown(before: dict[str, Any], after: dict[str, Any]) ->
     return "\n".join(lines)
 
 
+def format_ablation_markdown(reports: dict[str, dict]) -> str:
+    strict, relaxed, hybrid = (reports[mode] for mode in RETRIEVAL_MODES)
+    lines = [
+        "# 检索与记忆三档消融",
+        "",
+        f"运行时间 {hybrid['timestamp']}。每档使用相同语料、新建临时数据库和本地检索。",
+        f"知识用例 {hybrid['knowledge']['total_cases']} 条，记忆用例 {hybrid['memory']['total_cases']} 条。",
+        "",
+        "| 指标 | fts | fts_relaxed | hybrid | Δ(fts_relaxed - fts) | Δ(hybrid - fts_relaxed) |",
+        "| --- | ---: | ---: | ---: | ---: | ---: |",
+    ]
+
+    def add(label, values, style):
+        a, b, c = values
+        if style == "rate":
+            cells = [f"{v:.1%}" for v in values] + [
+                f"{100 * (new - old):+.1f} pp" for old, new in ((a, b), (b, c))
+            ]
+        else:
+            digits = 2 if style == "ms" else 3
+            cells = [f"{v:.{digits}f}" for v in values] + [
+                f"{new - old:+.{digits}f}" for old, new in ((a, b), (b, c))
+            ]
+        lines.append("| " + " | ".join([label, *cells]) + " |")
+
+    knowledge = [report["knowledge"] for report in (strict, relaxed, hybrid)]
+    memory = [report["memory"] for report in (strict, relaxed, hybrid)]
+    metrics = (
+        ("Recall@1", "recall_at_1", "rate"),
+        ("Recall@5", "recall_at_5", "rate"),
+        ("MRR", "mrr", "rank"),
+        ("平均延迟（ms）", "avg_latency_ms", "ms"),
+    )
+    for label, key, style in metrics:
+        add(f"知识库 · {label}", [row[key] for row in knowledge], style)
+    for category in knowledge[-1]["by_category"]:
+        for label, key, style in metrics:
+            add(
+                f"`{category}` · {label}",
+                [row["by_category"][category][key] for row in knowledge],
+                style,
+            )
+    add("记忆 · Query Recall@5", [row["query_recall_at_5"] for row in memory], "rate")
+    add("记忆 · Top-8 注入命中", [row["context_injection_hit"] for row in memory], "rate")
+    add("记忆 · 平均延迟（ms）", [row["avg_latency_ms"] for row in memory], "ms")
+    lines.extend(
+        [
+            "",
+            "## 改写题逐例排名",
+            "",
+            "| 用例与目标文件 | fts | fts_relaxed | hybrid |",
+            "| --- | ---: | ---: | ---: |",
+        ]
+    )
+    for cases in zip(*(row["details"] for row in knowledge), strict=True):
+        case = cases[-1]
+        if case["category"] == "subword_paraphrase":
+            ranks = [str(round(1 / row["mrr"])) if row["mrr"] else "—" for row in cases]
+            lines.append(
+                f"| `{case['id']}` · {', '.join(case['expected'])} | {' | '.join(ranks)} |"
+            )
+    lines.extend(["", "— 表示目标文件未进入前 5。"])
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Personal Agent 离线与在线评测运行器")
     parser.add_argument(
@@ -546,6 +667,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, help="将 JSON 结果保存到指定文件路径")
     parser.add_argument("--mcp-config", type=Path, help="端到端评测可选的独立 MCP 配置")
     parser.add_argument("--markdown", type=Path, help="将 Markdown 报告保存到指定文件路径")
+    parser.add_argument("--ablation", action="store_true", help="在同一语料上运行三档本地检索")
+    parser.add_argument("--retrieval-mode", choices=RETRIEVAL_MODES, help="覆盖单档检索评测的模式")
     parser.add_argument(
         "--compare",
         nargs=2,
@@ -554,6 +677,10 @@ def main(argv: list[str] | None = None) -> int:
         help="对比两份检索评测 JSON 并输出 Markdown 对比报告",
     )
     args = parser.parse_args(argv)
+    if args.ablation and (args.suite != "retrieval" or args.compare or args.live):
+        parser.error("--ablation 适用于单独运行的 retrieval 套件")
+    if args.retrieval_mode and (args.suite != "retrieval" or args.ablation or args.compare):
+        parser.error("--retrieval-mode 适用于单档 retrieval 评测")
 
     if args.compare:
         before = json.loads(args.compare[0].read_text(encoding="utf-8"))
@@ -567,8 +694,18 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.suite == "retrieval":
         dataset = json.loads((DATASETS_DIR / "retrieval_cases.json").read_text(encoding="utf-8"))
-        report = evaluate_retrieval(dataset, settings=Settings.load())
-        md = format_retrieval_markdown(report)
+        if args.ablation:
+            report = {
+                mode: evaluate_retrieval(
+                    dataset, settings=Settings.load(retrieval_mode=mode, embedding_model="")
+                )
+                for mode in RETRIEVAL_MODES
+            }
+            md = format_ablation_markdown(report)
+        else:
+            overrides = {"retrieval_mode": args.retrieval_mode} if args.retrieval_mode else {}
+            report = evaluate_retrieval(dataset, settings=Settings.load(**overrides))
+            md = format_retrieval_markdown(report)
         print(md)
     else:
         if not args.live:
@@ -581,12 +718,21 @@ def main(argv: list[str] | None = None) -> int:
         settings = Settings.load(mcp_config_path=args.mcp_config)
         report = asyncio.run(evaluate_agent_tasks(dataset, settings))
         s = report["summary"]
+        grounded = s["url_grounding_rate"]
+        url_stats = (
+            f"{grounded:.1%}（{s['url_grounding_cases']} 项）"
+            if grounded is not None
+            else "无核查任务"
+        )
         md = (
             f"## Agent 端到端评测报告（模型：`{report['model']}`）\n"
             f"- 任务通过率：**{s['passed']}/{s['total_tasks']} ({s['pass_rate']:.1%})**\n"
             f"- 工具调用总次数：{s['total_tool_calls']}（失败 {s['tool_errors']}）\n"
             f"- 平均耗时：{s['avg_elapsed_s']}s | 平均首字延迟：{s['avg_ttft_s']}s\n"
             f"- Token 消耗：输入 {s['prompt_tokens']} / 输出 {s['completion_tokens']} / 合计 {s['total_tokens']}\n"
+            f"- 引用溯源通过率：{url_stats}\n"
+            f"- 每轮模型 / 工具平均耗时：{s['avg_llm_ms']} / {s['avg_tool_ms']} ms"
+            f" · 前缀缓存命中 {s['cached_prompt_tokens']} Token\n"
         )
         print(md)
         for row in report["details"]:

@@ -16,7 +16,7 @@ PREFERENCE = "发布复盘记录习惯"
 EXAMPLES = (
     {
         "title": "检索发布手册",
-        "description": "查看混合检索返回的片段和出处",
+        "description": "查看默认词法检索返回的片段和出处",
         "prompt": "请问滚动发布失败后，达到什么阈值需要回滚？",
     },
     {

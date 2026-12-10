@@ -110,6 +110,8 @@ class KnowledgeIndex:
                 account TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
                 path TEXT NOT NULL, fingerprint TEXT NOT NULL, PRIMARY KEY(account, path)
             )""")
+            if self.settings.retrieval_mode == "fts_relaxed":
+                return
             connection.execute("""CREATE TABLE IF NOT EXISTS knowledge_vectors (
                 account TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
                 path TEXT NOT NULL,
@@ -117,8 +119,13 @@ class KnowledgeIndex:
                 excerpt TEXT NOT NULL,
                 backend TEXT NOT NULL,
                 vector BLOB NOT NULL,
+                fingerprint TEXT,
                 PRIMARY KEY (account, path, start_line)
             )""")
+            if "fingerprint" not in {
+                row["name"] for row in connection.execute("PRAGMA table_info(knowledge_vectors)")
+            }:
+                connection.execute("ALTER TABLE knowledge_vectors ADD COLUMN fingerprint TEXT")
 
     def _extract(self, workspace: Workspace, path: str) -> str:
         if Path(path).suffix.lower() != ".pdf":
@@ -145,19 +152,19 @@ class KnowledgeIndex:
                 "SELECT path, fingerprint FROM knowledge_files WHERE account = ?", (account,)
             )
         )
-        ready = set()
+        ready = {}
+        vector_paths = set()
         if hybrid:
-            ready = {
-                row["path"]
-                for row in connection.execute(
-                    """SELECT path FROM knowledge_vectors WHERE account = ?
-                    GROUP BY path HAVING MIN(backend) = ? AND MAX(backend) = ?""",
-                    (account, self.embedder.backend_id, self.embedder.backend_id),
-                )
-            }
+            for row in connection.execute(
+                "SELECT DISTINCT path, backend, fingerprint FROM knowledge_vectors WHERE account = ?",
+                (account,),
+            ):
+                vector_paths.add(row["path"])
+                if row["backend"] == self.embedder.backend_id:
+                    ready[row["path"]] = row["fingerprint"]
         seen = set()
         changed: dict[str, tuple[str, list[Chunk]]] = {}
-        pending: dict[str, list[Chunk]] = {}
+        pending: dict[str, tuple[str, list[Chunk]]] = {}
         for item in workspace.walk():
             path = item["path"]
             if Path(path).suffix.lower() not in extensions:
@@ -169,8 +176,8 @@ class KnowledgeIndex:
             seen.add(path)
             fingerprint = f"{stat.st_mtime_ns}:{stat.st_ctime_ns}:{stat.st_size}:{stat.st_ino}"
             if previous.get(path) == fingerprint:
-                if hybrid and path not in ready:
-                    pending[path] = [
+                if hybrid and ready.get(path) != fingerprint:
+                    chunks = [
                         tuple(row)
                         for row in connection.execute(
                             """SELECT start_line, excerpt, terms FROM knowledge_chunks
@@ -178,6 +185,8 @@ class KnowledgeIndex:
                             (account, path),
                         )
                     ]
+                    if chunks or path in vector_paths:
+                        pending[path] = fingerprint, chunks
                 continue
             try:
                 content = self._extract(workspace, path)
@@ -191,43 +200,59 @@ class KnowledgeIndex:
             chunks = chunks_for(content)
             changed[path] = fingerprint, chunks
             if hybrid:
-                pending[path] = chunks
-        return changed, pending, previous.keys() - seen
+                pending[path] = fingerprint, chunks
+        return changed, pending, (previous.keys() | vector_paths) - seen
 
     def refresh(self, account: str, workspace: Workspace) -> bool:
         """Refresh changed files and report whether a configured remote batch fell back."""
         with workspace.lock:
             with self.db.transaction() as connection:
                 changed, pending, removed = self._scan(account, workspace, connection)
-            pending = {path: chunks for path, chunks in pending.items() if chunks}
             if not (changed or removed or pending):
                 return False
 
             # The remote request runs outside the database transaction.
             excerpts = [
-                (path, line, excerpt)
-                for path, chunks in pending.items()
+                (path, line, excerpt, fingerprint)
+                for path, (fingerprint, chunks) in pending.items()
                 for line, excerpt in vector_excerpts(chunks).items()
             ]
-            backend, vectors = self.embedder.embed_texts([item[2] for item in excerpts])
+            backend, vectors = (
+                self.embedder.embed_texts([item[2] for item in excerpts])
+                if excerpts
+                else (self.embedder.backend_id, [])
+            )
             with self.db.transaction() as connection:
                 self._save_refresh(connection, account, changed, removed, pending)
-                connection.executemany(
-                    "INSERT INTO knowledge_vectors VALUES (?, ?, ?, ?, ?, ?)",
-                    (
-                        (account, path, line, excerpt, backend, pack_vector(vector))
-                        for (path, line, excerpt), vector in zip(excerpts, vectors, strict=True)
-                    ),
-                )
+                if excerpts:
+                    connection.executemany(
+                        """INSERT INTO knowledge_vectors
+                    (account, path, start_line, excerpt, backend, vector, fingerprint)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                        (
+                            (
+                                account,
+                                path,
+                                line,
+                                excerpt,
+                                backend,
+                                pack_vector(vector),
+                                fingerprint,
+                            )
+                            for (path, line, excerpt, fingerprint), vector in zip(
+                                excerpts, vectors, strict=True
+                            )
+                        ),
+                    )
         return backend != self.embedder.backend_id
 
-    @staticmethod
-    def _save_refresh(connection, account, changed, removed, pending):
+    def _save_refresh(self, connection, account, changed, removed, pending):
         connection.execute("BEGIN IMMEDIATE")
-        for path in removed | changed.keys() | pending.keys():
-            connection.execute(
-                "DELETE FROM knowledge_vectors WHERE account = ? AND path = ?", (account, path)
-            )
+        if self.settings.retrieval_mode != "fts_relaxed":
+            for path in removed | changed.keys() | pending.keys():
+                connection.execute(
+                    "DELETE FROM knowledge_vectors WHERE account = ? AND path = ?", (account, path)
+                )
         for path in removed | changed.keys():
             connection.execute(
                 "DELETE FROM knowledge_chunks WHERE account = ? AND path = ?", (account, path)
@@ -274,6 +299,11 @@ class KnowledgeIndex:
             if len(lexical) < limit * 3:
                 relaxed = list(dict.fromkeys(core + words))
                 lexical.extend(self._fts(connection, account, relaxed, " OR ", pool))
+            if self.settings.retrieval_mode == "fts_relaxed":
+                unique = {}
+                for item in lexical:
+                    unique.setdefault((item["path"], item["start_line"]), item)
+                return list(unique.values())[:limit]
             rows = list(
                 connection.execute(
                     """SELECT path, start_line, excerpt, backend, vector

@@ -131,12 +131,14 @@ def stream_chat(client, conversation, message, interactive=True):
                     failed = True
                 elif event == "done":
                     flush()
-                    CONSOLE.print(
-                        Text(
-                            show_usage(data["usage"], "本轮") + " · " + show_usage(data["total"]),
-                            style="dim",
+                    line = show_usage(data["usage"], "本轮") + " · " + show_usage(data["total"])
+                    if telemetry := data.get("telemetry"):
+                        line += (
+                            f" · 耗时 {telemetry['wall_ms']} ms · 工具 {telemetry['tool_ms']} ms"
                         )
-                    )
+                        if telemetry["cached_prompt_tokens"] > 0:
+                            line += f" · 缓存命中 {telemetry['cached_prompt_tokens']:,} Token"
+                    CONSOLE.print(Text(line, style="dim"))
                     done = True
     finally:
         flush()

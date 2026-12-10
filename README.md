@@ -12,7 +12,7 @@
 uv run personal-agent demo
 ```
 
-打开 [本地演示](http://127.0.0.1:8766)，选择一个示例并发送。三个场景分别展示混合检索、旧记忆召回和文件修改审批。演示使用预设模型回复、真实工具和临时数据目录，无需配置 `.env` 或调用模型 API。 [两分钟演示与简历要点](docs/portfolio.md)
+打开 [本地演示](http://127.0.0.1:8766)，选择一个示例并发送。三个场景分别展示默认词法检索、旧记忆召回和文件修改审批。演示使用预设模型回复、真实工具和临时数据目录，无需配置 `.env` 或调用模型 API。
 
 ## 快速开始
 
@@ -76,6 +76,7 @@ docker compose up --build -d
 | `LLM_CONTEXT_TOKENS`、`LLM_OUTPUT_TOKENS` | 设置模型上下文估算预算和单次输出上限。 |
 | `LLM_TIMEOUT`、`LLM_RETRIES`、`LLM_STREAM` | 单次模型请求超时、自动重试和是否优先流式调用。不支持上报流式用量时用估算值。 |
 | `AGENT_MAX_STEPS`、`AGENT_APPROVAL_TIMEOUT` | 每轮工具步骤上限，以及审批等待秒数。 |
+| `AGENT_TURN_TOKEN_BUDGET` | 单轮用量达到阈值后进入一次无工具汇总。默认 `0` 表示关闭此预算护栏。 |
 | `AUTH_MODE`、`SESSION_HOURS`、`COOKIE_SECURE`、`PUBLIC_ORIGIN` | 本地或多账号、会话有效期、HTTPS Cookie、代理公开 URL。 |
 | `HOST`、`PORT`、`DATA_DIR`、`WORKSPACE_MAX_BYTES` | 监听地址、端口、数据路径、单个工作区文件上限。 |
 | `SEARCH_PROVIDER`、`TAVILY_API_KEY`、`SERPER_API_KEY` | `auto` 优先使用已配置的 Tavily 或 Serper。无密钥时先查 DuckDuckGo，遇到验证或服务错误时改用 Bing RSS。也可显式选中 DuckDuckGo、Tavily 或 Serper。 |
@@ -90,11 +91,13 @@ docker compose up --build -d
 
 旧版用户沿用 `agent_server_data/`。服务首次打开旧版数据库时，会保留账号 ID 与密码，并把已有历史和用量迁入名为「旧版对话」的对话。账号工作区位置保持一致。旧版账号使用 `AUTH_MODE=multi` 登录，免登录模式拥有独立的本地账号。
 
-## 混合检索（Hybrid RAG）
+## 检索模式与混合检索（Hybrid RAG）
 
-默认用 SQLite FTS5 和向量余弦检索工作区，再用 RRF 合并候选排名。长期记忆会按当前问题召回相关条目，并补充近期记忆。默认在本地计算向量。配置 `EMBEDDING_MODEL` 可使用兼容的 `/embeddings` 接口，接口失败时回退到本地。用 `RETRIEVAL_MODE=fts` 可复现严格关键词检索和按时间注入记忆的基线。
+默认使用 `fts_relaxed`。系统先清洗问句，再用 SQLite FTS5 对核心词匹配，候选不足时用 OR 扩展并按 BM25 排名。长期记忆按当前问题匹配，再补充近期条目。
 
-在 20 条知识检索和 8 条记忆用例上，知识库 Recall@5 从 **30.0% 提升到 100.0%**，MRR 从 **0.300 提升到 0.975**，精确关键词 Recall@1 为 **100.0%**。记忆查询 Recall@5 从 **0.0% 提升到 100.0%**，Top-8 注入命中率从 **62.5% 提升到 100.0%**。本地知识库检索平均 **10.74 ms**。 [评测对比](docs/eval-retrieval-comparison.md)
+在 25 条知识检索用例上，`fts_relaxed` 与 `hybrid` 的 Recall@5 均为 **96%**。两档的 Recall@1 分别为 **96%** 和 **84%**，MRR 分别为 **0.960** 和 **0.900**。默认值依据这套语料上的首位排序表现选定。 [三档消融](docs/eval-ablation.md)
+
+在 `.env` 中设置 `RETRIEVAL_MODE=hybrid` 并重启，可启用向量余弦与 RRF 融合。Hybrid 默认在本地计算向量，可配置 `EMBEDDING_MODEL` 使用兼容的 `/embeddings` 接口，失败时回退到本地。设置 `RETRIEVAL_MODE=fts` 可运行严格关键词匹配基线。
 
 ## MCP 外部工具接入
 
@@ -124,9 +127,11 @@ docker compose up --build -d
 
 仓库中的 `docs/eval-agent.json` 记录的是 10 项任务的历史运行。当前套件有 12 项任务，数值题检查计算工具返回值和最终答案是否都与预期数值一致。历史成绩应按其运行时的用例和判分口径解读。
 
+阶段四在同一语料上比较严格 FTS、放宽 FTS 与 Hybrid，保留了跨语言未命中用例和融合重排的退化案例。 [三档消融](docs/eval-ablation.md) · [工程详报](docs/ENGINEERING_REPORT.md)
+
 ```sh
-uv run python -m evals.runner --suite retrieval --output docs/eval-hybrid.json
-uv run python -m evals.runner --compare docs/eval-baseline.json docs/eval-hybrid.json --markdown docs/eval-retrieval-comparison.md
+uv run python -m evals.runner --suite retrieval --retrieval-mode hybrid --output docs/eval-hybrid.json
+uv run python -m evals.runner --suite retrieval --ablation --markdown docs/eval-ablation.md
 uv run python -m evals.runner --suite agent --live --output docs/eval-agent.json
 ```
 
@@ -142,7 +147,7 @@ flowchart LR
   Run --> Registry["工具注册与审批"]
   Registry --> Workspace["账号工作区"]
   Registry --> Search["联网检索"]
-  Registry --> Memory["相关性记忆与混合检索"]
+  Registry --> Memory["相关性记忆与工作区检索"]
   Registry --> MCP["MCP 外部工具"]
   Auth --> SQLite[("SQLite")]
   Context --> SQLite

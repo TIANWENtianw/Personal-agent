@@ -8,4 +8,4 @@ def register(
     registry: ToolRegistry, memory: MemoryStore, knowledge: KnowledgeIndex, workspace: Workspace
 ) -> None:
     memory.register(registry)
-    registry.tool(knowledge_tool(knowledge, memory.account, workspace))
+    registry.tool(knowledge_tool(knowledge, memory.account, workspace), parallel=True)

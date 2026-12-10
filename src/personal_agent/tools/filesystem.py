@@ -187,6 +187,6 @@ class Workspace:
 
     def register(self, registry: ToolRegistry) -> None:
         for method in (self.list_files, self.read_file, self.write_file, self.search_files):
-            registry.tool(method)
+            registry.tool(method, parallel=method != self.write_file)
         registry.tool(self.edit_file, safety="confirm")
         registry.tool(self.delete_file, safety="confirm")

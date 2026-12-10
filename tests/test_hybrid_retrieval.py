@@ -82,7 +82,7 @@ def test_hybrid_recovers_natural_language_and_fuzzy_hits_after_fts_indexing(libr
     assert fts.search(account, workspace, QUERY, 5) == []
     assert stored_vectors(db, account) == []
 
-    hybrid = KnowledgeIndex(db, False)
+    hybrid = KnowledgeIndex(db, False, Settings(retrieval_mode="hybrid"))
     for query in (QUERY, "全文索引的中文字符切分", "二元组分词"):
         first = hybrid.search(account, workspace, query, 5)[0]
         assert first["path"] == TARGET
@@ -113,6 +113,7 @@ def test_remote_embeddings_rank_semantic_match_and_reuse_cached_documents(tmp_pa
         return httpx.Response(200, json={"data": rows[::-1]})
 
     settings = Settings(
+        retrieval_mode="hybrid",
         embedding_model="test-model",
         embedding_base_url="https://embedding.test/v1/",
         embedding_api_key="embedding-key",
@@ -154,7 +155,10 @@ def test_remote_failure_uses_local_index_then_recovers(library, failure, caplog)
         return httpx.Response(200, json={"data": [{"embedding": [1, 2]} for _ in texts]})
 
     settings = Settings(
-        embedding_model="test-model", llm_base_url="https://model.test/v1", llm_api_key="llm-key"
+        retrieval_mode="hybrid",
+        embedding_model="test-model",
+        llm_base_url="https://model.test/v1",
+        llm_api_key="llm-key",
     )
     index = KnowledgeIndex(db, False, settings, httpx.MockTransport(handler))
     assert index.search(account, workspace, QUERY, 5)[0]["path"] == TARGET
@@ -176,7 +180,7 @@ def test_failed_remote_query_can_use_existing_remote_excerpts(library, dimension
         vector = [1, 2, 3] if texts == [QUERY] else [1, 2]
         return httpx.Response(200, json={"data": [{"embedding": vector} for _ in texts]})
 
-    settings = Settings(embedding_model="test-model")
+    settings = Settings(retrieval_mode="hybrid", embedding_model="test-model")
     index = KnowledgeIndex(db, False, settings, httpx.MockTransport(handler))
     assert index.search(account, workspace, QUERY, 5)[0]["path"] == TARGET
     assert {row["backend"] for row in stored_vectors(db, account)} == {"api:test-model"}
@@ -192,7 +196,7 @@ def test_vector_refresh_updates_modified_files_and_removes_deleted_files(library
         return original(embedder, texts)
 
     monkeypatch.setattr(Embedder, "embed_texts", trace)
-    index = KnowledgeIndex(db, False)
+    index = KnowledgeIndex(db, False, Settings(retrieval_mode="hybrid"))
     index.refresh(account, workspace)
     prior = {row["path"]: row for row in stored_vectors(db, account)}
     index.refresh(account, workspace)
@@ -222,7 +226,7 @@ def test_vector_refresh_updates_modified_files_and_removes_deleted_files(library
 
 def test_fts_edit_invalidates_vectors_even_before_returning_to_hybrid(library):
     db, account, workspace = library
-    hybrid = KnowledgeIndex(db, False)
+    hybrid = KnowledgeIndex(db, False, Settings(retrieval_mode="hybrid"))
     hybrid.refresh(account, workspace)
     assert {row["path"] for row in stored_vectors(db, account)} == {
         TARGET,
@@ -243,7 +247,7 @@ def test_long_single_line_keeps_tail_content_and_one_vector_key(library):
     db, account, workspace = library
     body = "背景资料 " * 280 + "最终主题是气象卫星轨道校验。"
     workspace.write_file("long.md", body)
-    index = KnowledgeIndex(db, False)
+    index = KnowledgeIndex(db, False, Settings(retrieval_mode="hybrid"))
     hit = index.search(account, workspace, "气象卫星轨道校验", 5)[0]
     assert hit["path"] == "long.md" and hit["start_line"] == 1
     assert "气象卫星轨道校验" in hit["excerpt"]
@@ -256,7 +260,7 @@ def test_context_injects_old_relevant_memory_using_pending_or_last_user_question
 ):
     db = Database(tmp_path)
     account = db.local_account()
-    settings = Settings()
+    settings = Settings(retrieval_mode="hybrid")
     memory = MemoryStore(db, account, settings)
     ticks = iter(range(100, 112))
     monkeypatch.setattr("personal_agent.memory.store.now", lambda: next(ticks))

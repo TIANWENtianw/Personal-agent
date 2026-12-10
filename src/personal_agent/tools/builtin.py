@@ -59,5 +59,5 @@ def calculate(expression: Annotated[str, Field(min_length=1, max_length=256)]) -
 
 
 def register(registry: ToolRegistry) -> None:
-    registry.tool(get_current_time)
-    registry.tool(calculate)
+    registry.tool(get_current_time, parallel=True)
+    registry.tool(calculate, parallel=True)

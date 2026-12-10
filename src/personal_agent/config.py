@@ -28,13 +28,14 @@ class Settings(BaseModel):
     llm_retries: int = Field(2, ge=0, le=5)
     llm_stream: bool = True
     agent_max_steps: int = Field(8, ge=1, le=32)
+    agent_turn_token_budget: int = Field(0, ge=0, le=1_000_000)
     agent_approval_timeout: float = Field(120, gt=0, le=900)
     search_provider: Literal["auto", "duckduckgo", "tavily", "serper"] = "auto"
     web_public_dns: Literal["system", "cloudflare"] = "system"
     tavily_api_key: SecretStr = SecretStr("")
     serper_api_key: SecretStr = SecretStr("")
     index_pdf: bool = False
-    retrieval_mode: Literal["fts", "hybrid"] = "hybrid"
+    retrieval_mode: Literal["fts", "fts_relaxed", "hybrid"] = "fts_relaxed"
     embedding_model: str = ""
     embedding_base_url: str = ""
     embedding_api_key: SecretStr = SecretStr("")

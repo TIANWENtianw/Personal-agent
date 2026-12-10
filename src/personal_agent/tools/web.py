@@ -276,5 +276,5 @@ class WebTools:
         return await fetch_page(url, self.settings.web_public_dns)
 
     def register(self, registry: ToolRegistry) -> None:
-        registry.tool(self.web_search)
-        registry.tool(self.fetch_webpage)
+        registry.tool(self.web_search, parallel=True)
+        registry.tool(self.fetch_webpage, parallel=True)

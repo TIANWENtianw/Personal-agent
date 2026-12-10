@@ -47,6 +47,7 @@ class Tool:
     parameters: type
     schema: dict
     safety: Safety
+    parallel: bool = False
 
     def arguments(self, raw: str) -> dict:
         try:
@@ -74,6 +75,7 @@ class ExternalTool:
     handler: Callable[[dict], Awaitable[str | dict | list]]
     schema: dict
     safety: Safety
+    parallel: bool = False
 
     def arguments(self, raw: str) -> dict:
         try:
@@ -109,17 +111,19 @@ class ToolRegistry:
     def __init__(self):
         self.tools: dict[str, Tool | ExternalTool] = {}
 
-    def _check_registration(self, name: str, safety: Safety):
+    def _check_registration(self, name: str, safety: Safety, parallel: bool):
         if safety not in {"safe", "confirm"}:
             raise ValueError("工具的安全级别须为 safe 或 confirm。")
+        if safety == "confirm" and parallel:
+            raise ValueError("需要审批的工具不能并行执行。")
         if name in self.tools or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", name):
             raise ValueError(f"无效或重复的工具名称：{name}")
 
-    def tool(self, function=None, *, safety: Safety = "safe"):
+    def tool(self, function=None, *, safety: Safety = "safe", parallel: bool = False):
         if function is None:
-            return lambda handler: self.tool(handler, safety=safety)
+            return lambda handler: self.tool(handler, safety=safety, parallel=parallel)
         name = function.__name__
-        self._check_registration(name, safety)
+        self._check_registration(name, safety, parallel)
         hints = get_type_hints(function, include_extras=True)
         fields = {}
         for param in inspect.signature(function).parameters.values():
@@ -143,7 +147,7 @@ class ToolRegistry:
                 "parameters": parameters,
             },
         }
-        self.tools[name] = Tool(function, model, schema, safety)
+        self.tools[name] = Tool(function, model, schema, safety, parallel)
         return function
 
     def register_external(
@@ -154,8 +158,9 @@ class ToolRegistry:
         parameters_schema: dict,
         handler: Callable[[dict], Awaitable[str | dict | list]],
         safety: Safety = "confirm",
+        parallel: bool = False,
     ) -> None:
-        self._check_registration(name, safety)
+        self._check_registration(name, safety, parallel)
         validate_external_schema(parameters_schema)
         schema = {
             "type": "function",
@@ -165,7 +170,7 @@ class ToolRegistry:
                 "parameters": deepcopy(parameters_schema),
             },
         }
-        self.tools[name] = ExternalTool(handler, schema, safety)
+        self.tools[name] = ExternalTool(handler, schema, safety, parallel)
 
     def schemas(self) -> list[dict]:
         return [tool.schema for tool in self.tools.values()]

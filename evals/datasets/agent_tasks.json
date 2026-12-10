@@ -65,6 +65,7 @@
       ],
       "expect": {
         "must_call_tools_any": ["search_knowledge", "search_files", "read_file"],
+        "must_ground_urls": true,
         "answer_contains_any": ["sqlite.org/fts5", "bigram", "二元组"]
       }
     },

@@ -131,6 +131,36 @@
       "category": "partial_fuzzy",
       "query": "本地代理 DNS 污染切换云端解析",
       "expected_paths": ["notes/security-ssrf.md"]
+    },
+    {
+      "id": "subword_01",
+      "category": "subword_paraphrase",
+      "query": "旧轮聊天被挤出上下文后，如何缩成摘要并标记进度？",
+      "expected_paths": ["notes/agent-context.md"]
+    },
+    {
+      "id": "subword_02",
+      "category": "subword_paraphrase",
+      "query": "网址跳转时，怎样封住内网探访并保留域名验签？",
+      "expected_paths": ["notes/security-ssrf.md"]
+    },
+    {
+      "id": "subword_03",
+      "category": "subword_paraphrase",
+      "query": "出门演示设备和临时断网要预先做哪些准备？",
+      "expected_paths": ["notes/travel-plan.md"]
+    },
+    {
+      "id": "subword_04",
+      "category": "subword_paraphrase",
+      "query": "长句改写导致关键词法漏掉内容，怎样把两边的名次揉在一起？",
+      "expected_paths": ["notes/reading-list.md"]
+    },
+    {
+      "id": "subword_05",
+      "category": "subword_paraphrase",
+      "query": "How can I prevent a live response from freezing behind an internet-facing reverse proxy?",
+      "expected_paths": ["notes/docker-deploy.md"]
     }
   ],
   "memories": [
